@@ -22,5 +22,5 @@ N = 100
 ## Temporal DOFs
 T = 1
 n_steps = 200
-dt = T/(n_steps + 1)
+dt = T/ n_steps
 t = np.linspace(0, T, n_steps+1)

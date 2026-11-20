@@ -3,7 +3,7 @@ import numpy as np
 def ref_sol(x, t, q, k, alpha, L, N_max, tol=1e-8):
     """ Reference solution to the 1D thermal problem in a beam
 
-    u_ref(x,t) = q/k * (L - x)
+    u_ref(x,t) = q/k * (x-L)
                  + sum_{n>=0} C/(2n+1)^2 * cos((2n+1) pi x / (2L))
                               * exp(-alpha * ((2n+1) pi / (2L))^2 * t),
     with C = 8 q L / (k pi^2)   (zero initial condition, u(L,t)=0).
@@ -34,5 +34,5 @@ def ref_sol(x, t, q, k, alpha, L, N_max, tol=1e-8):
         u_ref += term
         if np.linalg.norm(term, 'fro') < tol * np.linalg.norm(u_ref, 'fro'):
             break
-
+    u_ref[t[:, 0] == 0.0, :] = 0.0
     return u_ref

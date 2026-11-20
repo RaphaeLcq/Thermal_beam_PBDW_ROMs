@@ -11,7 +11,7 @@ def implicit_euler(M, K, N, f, dt, n_steps, alpha):
         f (np.ndarray(N+1, float)): Thermal load in the RHS of the weak PDE
         dt (float): Uniform time step
         n_steps (int): Number of time step from 0 to the final time
-        alpha (float): alpha = q/c is the thermal diffusion 
+        alpha (float): thermal diffusion 
 
     Returns:
         u_t (np.ndarray((n_steps, N+1), float) ): u_t[i] is the spatial coefficients of the solution $u$ at t = i * dt
