@@ -2,6 +2,7 @@
 import numpy as np 
 from config import alpha, c, k, q, L, N, T, n_steps, dt, t
 from reference import *
+from utils import *
 
 ## Build mesh
 x, h, elements = mesh.build_mesh(L, N)
@@ -12,6 +13,13 @@ f = assembly.assemble_load(N, q, c)
 
 ## Solve
 u_t = solver.implicit_euler(M, K, N, f, dt, n_steps, alpha)
+
+
+### Post process
+u_ref = reference_sol.ref_sol(x, t, q, k, alpha, L, 30)
+
+plot_module.heat_map(x = x,t = t, u = u_t)
+plot_module.heat_map(x = x, t = t, u = u_ref)
 
 u_equilibrium = q/k * (x - L)
 
