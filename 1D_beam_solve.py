@@ -16,10 +16,11 @@ u_t = solver.implicit_euler(M, K, N, f, dt, n_steps, alpha)
 
 
 ### Post process
-u_ref = reference_sol.ref_sol(x, t, q, k, alpha, L, 30)
+u_ref = reference_sol.ref_sol(x, t, q, k, alpha, L, 50)
 
-plot_module.heat_map(x = x,t = t, u = u_t)
-plot_module.heat_map(x = x, t = t, u = u_ref)
+plot_module.heat_map(x = x,t = t, u = (u_t - u_ref)/np.linalg.norm(u_ref,2))
+plot_module.plot_space_variations(int(n_steps/2), x, u_t)
+plot_module.probe_time(int(N/2), t, u_t)
 
 u_equilibrium = q/k * (x - L)
 

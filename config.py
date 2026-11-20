@@ -1,5 +1,9 @@
-import numpy as np
+"""
+Findable parameters seciton 2.2 of Louis SCHULER PhD manuscript
 
+"""
+
+import numpy as np
 
 # Physical parameters
 alpha = 1
@@ -13,10 +17,10 @@ L = 1
 # Numerical parameters
 
 ## Spatial DOFs
-N = 50
+N = 100
 
 ## Temporal DOFs
 T = 1
-dt = 1e-2
-n_steps = round(T/dt)
+n_steps = 200
+dt = T/(n_steps + 1)
 t = np.linspace(0, T, n_steps+1)

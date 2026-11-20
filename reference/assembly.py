@@ -31,6 +31,8 @@ def assemble_matrices(elements, h):
                 global_i,global_j = node[loc_i], node[loc_j]    
                 M[global_i, global_j] += loc_mass_ij[loc_i,loc_j]
                 K[global_i, global_j] += loc_stiff_ij[loc_i,loc_j]
+
+
     return M, K
 
 def assemble_load(N, q, c):
