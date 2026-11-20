@@ -14,7 +14,7 @@ def implicit_euler(M, K, N, f, dt, n_steps, alpha):
         alpha (float): thermal diffusion 
 
     Returns:
-        u_t (np.ndarray((n_steps, N+1), float) ): u_t[i] is the spatial coefficients of the solution $u$ at t = i * dt
+        u_t (np.ndarray((n_steps+1, N+1), float) ): u_t[i] is the spatial coefficients of the solution $u$ at t = i * dt
     """
     u = np.zeros(N+1)
     u_t = [u.copy()] ## empty list to store the values of u over time

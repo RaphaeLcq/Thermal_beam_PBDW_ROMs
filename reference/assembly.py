@@ -15,8 +15,8 @@ def assemble_matrices(elements, h):
         h (float): Uniform spatial step
 
     Returns:
-        M (np.ndarray((N,N), float) : Mass matrix
-        K (np.ndarray((N,N), float) : Stiffness matrix
+        M (np.ndarray((N+1,N+1), float) : Mass matrix
+        K (np.ndarray((N+1,N+1), float) : Stiffness matrix
     """
     N = elements.shape[0]
     M = np.zeros((N+1,N+1), dtype = float)

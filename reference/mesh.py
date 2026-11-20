@@ -11,7 +11,7 @@ def build_mesh(L, N):
     Returns:
         x (np.ndarray(N+1, float)): Mesh
         h (float): Uniform spatial step
-        elements (np.ndarray((N,2), int)): element[i] returns the elements seen by the i-th basis function
+        elements (np.ndarray((N,2), int)): element[i] returns the connectivity of the i-th element
     """
     x = np.linspace(0.0, L, N + 1)
     h = L / N
