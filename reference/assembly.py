@@ -47,5 +47,5 @@ def assemble_load(N, q, c):
         f (np.ndarray(N+1, float)): Thermal load in the RHS of the weak PDE
     """
     f = np.zeros(N+1)
-    f[0] = -q/c
+    f[0] = q/c
     return f 

@@ -19,13 +19,11 @@ def main():
     ### Post process
     u_ref = reference_sol.ref_sol(x, t, q, k, alpha, L, 50)
 
-    relative_error = (
-        np.linalg.norm(u_t - u_ref, 'fro')
-        / np.linalg.norm(u_ref, 'fro')
-    )
-    
-    print(relative_error)
+    plot_module.heat_map(x = x,t = t, u = u_ref)
 
+    relative_error =  np.linalg.norm(u_t - u_ref, 'fro') / np.linalg.norm(u_ref, 'fro')
+    print(relative_error)
+    
 
 
 
