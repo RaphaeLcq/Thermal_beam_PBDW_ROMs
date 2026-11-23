@@ -9,7 +9,7 @@ import numpy as np
 alpha = 1
 c = 1
 k = c * alpha 
-q = 1
+q = 3
 L = 1
 
 

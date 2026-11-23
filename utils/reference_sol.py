@@ -1,6 +1,6 @@
 import numpy as np
 
-def ref_sol(x, t, q, k, alpha, L, N_max, tol=1e-8):
+def ref_sol(x, t, q, k, alpha, L, N_max, tol=1e-6):
     """ Reference solution to the 1D thermal problem in a beam
 
     u_ref(x,t) = q/k * (L-x)
