@@ -9,6 +9,18 @@ sys.path.insert(0, parent_dir)
 import utils.reference_sol
 
 def generate_snapshots(parameter_grid, spatial_grid, temporal_grid, q, k):
+    """ Generate a set of snapshots for a given parameter grid.
+
+    Args:
+        parameter_grid(np.ndarray(N_parameters, float)): Grid of N parameters with values between a and b.        
+        spatial_grid (np.ndarray(N, float)): Spatial mesh of N elements
+        temporal_grid (np.ndarray(n_steps, float)): Temporal discretization with n_steps timesteps
+        q (float): Heat flux source
+        k (float): Beam conductivity
+
+    Returns:
+        S (np.ndarray( (N_parameters, n_steps + 1, N + 1))): Snapshot matrix of the PDE solution for each parameters of the parameter grid
+    """
 
     L = parameter_grid[-1]
     N = spatial_grid.shape[0] - 1
@@ -16,10 +28,10 @@ def generate_snapshots(parameter_grid, spatial_grid, temporal_grid, q, k):
 
     N_parameters = parameter_grid.shape[0]
 
-    X = np.zeros((N_parameters, n_steps + 1, N + 1))
+    S = np.zeros((N_parameters, n_steps + 1, N + 1))
     for n_param, parameter  in enumerate(parameter_grid):
-        X[n_param, :, :] = utils.reference_sol.ref_sol(spatial_grid, temporal_grid, q, k, parameter, L)
-    return X
+        S[n_param, :, :] = utils.reference_sol.ref_sol(spatial_grid, temporal_grid, q, k, parameter, L)
+    return S
 
 
 def generate_paramer_grid(a, b, N_parameters):
@@ -32,7 +44,7 @@ def generate_paramer_grid(a, b, N_parameters):
         N (int): Number of steps
     
     Returns:
-        parameter_grid(np.ndarray(N, float)): Grid of N parameters with values between a and b.        
+        parameter_grid(np.ndarray(N_parameters, float)): Grid of N parameters with values between a and b.        
     """
 
     return np.linspace(a,b,N_parameters)
