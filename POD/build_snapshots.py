@@ -6,8 +6,9 @@ def parameter_test(parameter_grid, spatial_grid, temporal_grid, q, k):
 
     N_parameters = parameter_grid.shape[0]
     X = np.zeros((N_parameters, n_steps + 1, N + 1))
-    for parameter in parameter_grid:
-        utils.reference_sol.ref_sol(spatial_grid, temporal_grid, q, k, parameter, L)
+    for parameter, n_param in enumerate(parameter_grid):
+        X[n_param, : , :] = utils.reference_sol.ref_sol(spatial_grid, temporal_grid, q, k, parameter, L)
+    return X
 
 
 
