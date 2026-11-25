@@ -1,10 +1,12 @@
-import build_snapshots
 import os
 import sys 
-import numpy as np
 
 parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, parent_dir)
+
+import numpy as np
+from POD import build_snapshots
+
 
 from config import  c, q, L, N, T, n_steps, dt, t
 from reference import mesh 
