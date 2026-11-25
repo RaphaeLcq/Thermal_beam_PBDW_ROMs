@@ -132,12 +132,12 @@ class POD:
         """_summary_
 
         Args:
-            u_old (_type_): _description_
-            parameter (_type_): _description_
-            dt (_type_): _description_
+            u_old (np.ndarray( N+1, float) ): Spatial coefficients of the solution at the previous timestep
+            parameter (float): Value of parameter alpha
+            dt (float): Constant timestep
 
         Returns:
-            _type_: _description_
+            u_new (np.ndarray( N+1, float) ): Spatial coefficients of the solution at the new timestep
         """
         reduced_A = dt * parameter * self.reduced_K + self.reduced_M
         reduced_RHS = dt * self.reduced_F + self.reduced_M @ u_old
@@ -149,15 +149,15 @@ class POD:
         """ Build an approximation of the timespace solution for a given parameter.
 
         Args:
-            parameter (_type_): _description_
-            n_steps (_type_): _description_
-            dt (_type_): _description_
+            parameter (float): Value of parameter alpha
+            n_steps (int): Number of timesteps
+            dt (float): Constant timestep
 
         Raises:
             Exception: POD must have been built beforehand.
 
         Returns:
-            u_t : Full trajectory across time steps
+            u_t (np.ndarray((n_steps+1, N+1), float) ): u_t[i] is the spatial coefficients of the solution $u$ at t = i * dt
         """
         if not self.built:
             raise Exception("The POD model has not been built yet.")
