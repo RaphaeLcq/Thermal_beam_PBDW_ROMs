@@ -20,16 +20,16 @@ class POD:
         self.built = False
 
 
-    def build_POD(self, snapshots, tol=1e-17):
+    def build_POD(self, snapshots, tol=1e-12):
         """ Build a POD with numerical error tolerance of tol for eigenvalues
 
         Args:
             snapshots (np.ndarray( (N_parameters, n_steps + 1, N + 1))): Snapshot matrix of the PDE solution for each parameters of the parameter grid
-            tol (_type_, optional): Tolerance for energy (squared singular values). Defaults to 1e-12 ~ 1e-6 in 2-norm.
+            tol (_type_, optional): Tolerance for relative norm of the modes wrt the 1st mode. Defaults to 1e-12 ~ 1e-6 in 2-norm.
         """
         U, D, _ = scipy.linalg.svd(a=snapshots, full_matrices=False, compute_uv=True, check_finite=True)
 
-        exceeded_indices = np.where(D < D[0] * tol)[0]
+        exceeded_indices = np.where(D**2 < D[0]**2 * tol)[0]
         
         if len(exceeded_indices) > 0:
             # Grab the FIRST index where this condition becomes true
@@ -37,14 +37,31 @@ class POD:
         else:
             # Fallback if no singular value drops below the tolerance
             r = len(D)
-        
+
+        self.N_POD = r
+        print(f"POD Built: Reduced dimension from {U.shape[0]} down to {self.N_POD} modes.")
+
         # Keep only the first r modes
         self.basis = U[:, :r]
-        self.N_POD = r
+
+        if ( np.linalg.norm(self.basis.T @ self.basis - np.diag(np.ones(r)), 'fro' ) > 1e-14 * np.linalg.norm(np.diag(np.ones(r)), 'fro' )):
+            raise Exception("The POD basis is not orthon    ormal")
+        
+        
         self.singular_values = D[:r]
         self.built = True
         
-        print(f"POD Built: Reduced dimension from {U.shape[0]} down to {self.N_POD} modes.")
+
+    def truncate_basis(self, N):
+
+        if not self.built:
+            raise Exception ("The POD has not been built, truncation aborted.")
+        if (N > self.N_POD):
+            raise Exception ("Cannot truncate to more modes than the POD has currently cached.")
+
+        self.basis = self.basis[:, :N]
+        self.N_POD = N
+        self.singular_values = self.singular_values[:N]
 
 
     def reconstruct_full_vector(self, reduced_vector):
@@ -84,7 +101,7 @@ class POD:
         else :
             energies = self.singular_values
             plt.plot(np.arange(0,self.N_POD), energies)
-            plt.title("Absolute energies with respect to the first mode")
+            plt.title("Absolute energies with respect to the first mode"    )
             plt.yscale('log')
             plt.ylabel(r"$\lambda_i$")
             plt.xlabel(r"$i$-th mode energy")

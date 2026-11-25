@@ -19,7 +19,7 @@ def generate_snapshots(parameter_grid, spatial_grid, temporal_grid, q, k):
         k (float): Beam conductivity
 
     Returns:
-        S (np.ndarray( (N_parameters * (n_steps + 1), N + 1))): Snapshot matrix of the spatial PDE solution for each parameters and time
+        S (np.ndarray( (N + 1, N_parameters * (n_steps + 1)) )): Snapshot matrix of the spatial PDE solution for each parameters and time
     """
 
     L = parameter_grid[-1]
@@ -31,7 +31,9 @@ def generate_snapshots(parameter_grid, spatial_grid, temporal_grid, q, k):
     S = np.zeros((N_parameters, n_steps + 1, N + 1))
     for n_param, parameter  in enumerate(parameter_grid):
         S[n_param, :, :] = utils.reference_sol.ref_sol(spatial_grid, temporal_grid, q, k, parameter, L)
-    S = S.reshape((-1, N + 1))
+        
+    S = S.reshape((-1, N + 1)).T
+
     return S
 
 

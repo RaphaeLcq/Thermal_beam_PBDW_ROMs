@@ -6,7 +6,7 @@ Findable parameters seciton 2.2 of Louis SCHULER PhD manuscript
 import numpy as np
 
 # Physical parameters
-alpha = 1
+alpha = 0.6
 c = 1
 k = c * alpha 
 q = 3
