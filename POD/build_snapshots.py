@@ -8,7 +8,7 @@ sys.path.insert(0, parent_dir)
 
 import utils.reference_sol
 
-def generate_snapshots(parameter_grid, spatial_grid, temporal_grid, q, k):
+def generate_snapshots(parameter_grid, spatial_grid, temporal_grid, q, c):
     """ Generate a set of snapshots for a given parameter grid.
 
     Args:
@@ -16,8 +16,7 @@ def generate_snapshots(parameter_grid, spatial_grid, temporal_grid, q, k):
         spatial_grid (np.ndarray(N, float)): Spatial mesh of N elements
         temporal_grid (np.ndarray(n_steps, float)): Temporal discretization with n_steps timesteps
         q (float): Heat flux source
-        k (float): Beam conductivity
-
+        c (float) : _description
     Returns:
         S (np.ndarray( (N + 1, N_parameters * (n_steps + 1)) )): Snapshot matrix of the spatial PDE solution for each parameters and time
     """
@@ -30,6 +29,7 @@ def generate_snapshots(parameter_grid, spatial_grid, temporal_grid, q, k):
 
     S = np.zeros((N_parameters, n_steps + 1, N + 1))
     for n_param, parameter  in enumerate(parameter_grid):
+        k = c * parameter
         S[n_param, :, :] = utils.reference_sol.ref_sol(spatial_grid, temporal_grid, q, k, parameter, L)
 
     S = S.reshape((-1, N + 1)).T

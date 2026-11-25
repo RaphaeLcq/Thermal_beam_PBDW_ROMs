@@ -38,15 +38,12 @@ class POD:
 
         r = np.where(remaining_energy <= tol)[0][0]      
 
-
-        self.N_POD = r
-        print(f"POD Built: Reduced dimension from {U.shape[0]} down to {self.N_POD} modes.")
-
         # Keep only the first r modes
+        self.N_POD = r
         self.basis = U[:, :r]
 
         if ( np.linalg.norm(self.basis.T @ self.basis - np.diag(np.ones(r)), 'fro' ) > 1e-14 * np.linalg.norm(np.diag(np.ones(r)), 'fro' )):
-            raise Exception("The POD basis is not orthon    ormal")
+            raise Exception("The POD basis is not orthonormal")
         
         
         self.singular_values = D[:r]
@@ -174,4 +171,4 @@ class POD:
             u_current = self.solve_timestep(u_current, parameter, dt)
             u_t.append(u_current)
 
-        return np.array(u_t)
+        return np.array(u_t) @ self.basis.T

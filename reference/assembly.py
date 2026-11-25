@@ -42,7 +42,7 @@ def assemble_load(N, q, c):
         N (int): Number of elements
         q (float): Heat flux
         c (float): Thermal capacity
-
+        alpha (float) : Thermal diffusivity
     Returns:
         f (np.ndarray(N+1, float)): Thermal load in the RHS of the weak PDE
     """
