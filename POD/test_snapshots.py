@@ -19,16 +19,16 @@ from POD import POD
 
 test_POD = POD.POD()
 test_POD.build_POD(snapshots, tol = 0)
-test_POD.plot_energy_histogram(relative = False)
+test_POD.plot_energy_histogram(relative = True)
 
-total_energy = np.cumsum(test_POD.singular_values)[-1]
+total_energy = np.cumsum(test_POD.singular_values**2)[-1]
 
 
 # test_POD.truncate_basis(5)
 
-test_POD.truncate_basis(10)
-truncated_energy = np.cumsum(test_POD.singular_values)[-1]
-print( truncated_energy / total_energy )
+test_POD.truncate_basis(5)
+truncated_energy = np.cumsum(test_POD.singular_values**2)[-1]
+print( "Retained energy : ", truncated_energy / total_energy )
 
 from reference import *
 from utils import *

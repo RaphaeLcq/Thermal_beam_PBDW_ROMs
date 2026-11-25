@@ -20,23 +20,24 @@ class POD:
         self.built = False
 
 
-    def build_POD(self, snapshots, tol=1e-12):
+    def build_POD(self, snapshots, tol=0):
         """ Build a POD with numerical error tolerance of tol for eigenvalues
 
         Args:
             snapshots (np.ndarray( (N_parameters, n_steps + 1, N + 1))): Snapshot matrix of the PDE solution for each parameters of the parameter grid
-            tol (_type_, optional): Tolerance for relative norm of the modes wrt the 1st mode. Defaults to 1e-12 ~ 1e-6 in 2-norm.
+            tol (_type_, optional): Tolerance for the retained cumulative energy. Defaults to 1e-12 ~ 1e-6 in 2-norm.
         """
         U, D, _ = scipy.linalg.svd(a=snapshots, full_matrices=False, compute_uv=True, check_finite=True)
 
-        exceeded_indices = np.where(D**2 < D[0]**2 * tol)[0]
-        
-        if len(exceeded_indices) > 0:
-            # Grab the FIRST index where this condition becomes true
-            r = exceeded_indices[0]
-        else:
-            # Fallback if no singular value drops below the tolerance
-            r = len(D)
+        total_energy = np.sum(D**2)
+
+        remaining_energy = np.array([
+            np.sum(D[r:]**2) / total_energy
+            for r in range(len(D) + 1)
+        ])
+
+        r = np.where(remaining_energy <= tol)[0][0]      
+
 
         self.N_POD = r
         print(f"POD Built: Reduced dimension from {U.shape[0]} down to {self.N_POD} modes.")
@@ -89,21 +90,21 @@ class POD:
         """
 
         if relative : 
-            energies = self.singular_values/self.singular_values[0]
+            energies = self.singular_values**2/self.singular_values[0]**2
             plt.plot(np.arange(0,self.N_POD), energies)
             plt.title("Relative energies with respect to the first mode")
             plt.yscale('log')
-            plt.ylabel(r"$\lambda_i / \lambda_1$")
+            plt.ylabel(r"$\lambda_i / \lambda_1 = \sigma_i^2 / \sigma_1^2$")
             plt.xlabel(r"$i$-th mode relative energy")
             plt.grid()
             plt.show()
             plt.close()
         else :
-            energies = self.singular_values
+            energies = self.singular_values**2
             plt.plot(np.arange(0,self.N_POD), energies)
             plt.title("Absolute energies with respect to the first mode"    )
             plt.yscale('log')
-            plt.ylabel(r"$\lambda_i$")
+            plt.ylabel(r"$\lambda_i = \sigma_i^2$")
             plt.xlabel(r"$i$-th mode energy")
             plt.grid()
             plt.show()
