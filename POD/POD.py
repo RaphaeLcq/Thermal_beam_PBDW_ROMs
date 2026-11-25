@@ -15,7 +15,7 @@ class POD:
         self.reduced_F = None
 
         self.N_POD = 0
-        self.basis = None          # Truncated spatial basis (Phi_r)
+        self.basis = None # Truncated spatial basis (Phi_r)
         self.singular_values = None
         self.built = False
 
@@ -51,6 +51,15 @@ class POD:
         
 
     def truncate_basis(self, N):
+        """ Truncate the POD basis to a given number of modes N. It is expected N < N_POD.
+
+        Args:
+            N (int): New number of modes
+
+        Raises:
+            Exception: The POD is not built yet.
+            Exception: N is greater than N_POD.
+        """
 
         if not self.built:
             raise Exception ("The POD has not been built, truncation aborted.")
