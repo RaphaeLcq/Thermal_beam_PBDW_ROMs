@@ -1,3 +1,10 @@
+import os
+import sys
+
+parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, parent_dir)
+
+
 import numpy as np
 from reference.numerical_integration import build_integration_weights, compute_integral, normalize_weights, normalize_mass
 from reference.assembly import assemble_matrices

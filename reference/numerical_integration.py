@@ -18,14 +18,14 @@ def build_integration_weights(t):
 
 
 def compute_integral(f, weights):
-    """ Returns the integral of f with respect to the given massMatrix
+    """ Quadrature: int f ≈ sum_i w_i f_i = int_Omg f(w)dw.
 
     Args:
-        f (np.ndarray(N, float): Vector of the function values at the nodes 
-        w (np.ndarray(n_steps + 1,)): Trapezoidal weights.
+        f (np.ndarray(n,)): Values of f at the nodes.
+        weights (np.ndarray(n,)): Quadrature weights (e.g. trapezoidal).
 
     Returns:
-        int_F : sum_k (f(x_{k-1}) + f(x_k))/2 simeq int_omega f(w)dw
+        float: weights @ f
     """
     return  weights.T @ f
 
