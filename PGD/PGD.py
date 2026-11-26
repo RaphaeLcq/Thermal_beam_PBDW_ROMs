@@ -1,5 +1,5 @@
 import numpy as np
-from reference.numerical_integration import build_integration_weights, compute_integral, normalize
+from reference.numerical_integration import build_integration_weights, compute_integral, normalize_weights, normalize_mass
 from reference.assembly import assemble_matrices
 from reference.mesh import build_mesh
 from config import c, q, L, n, T
@@ -33,9 +33,29 @@ class PGD():
         X_n = np.ones(self.N+1, dtype = float)
         T_n = np.ones(self.n_steps + 1, dtype = float)
         Lbda_n = np.ones(self.N_parameters, dtype = float)
+        Lbda_old = np.ones(self.N_parameters, dtype = float)
+        conv_criterion = adi_conv_tol + 1
+        
+        p = 1
+        
+        while conv_criterion > adi_conv_tol and p < adi_iter_max:
+            
+            Lbda_n = self.__solve_ODE(X_n, T_n)
+            T_n = self.solve_system(X_n, Lbda_n)
+            X_n = self.__solve_FEM_problem(T_n, Lbda_n)
+            X_n, normX = normalize_mass(X_n, self.spatialMass)
+            T_n, normT = normalize_weights(T_n, self.timeWeights)
+
+            Lbda_n *= normX * normT
+
+            self.__check_convergence(Lbda_n - Lbda_old, Lbda_old)
+
+            Lbda_old = Lbda_n
+            p += 1
 
         return X_n, T_n, Lbda_n
 
+            
     def build_PGD(self, conv_tol, max_modes, adi_conv_tol, adi_iter_max):
 
         self.built = False
