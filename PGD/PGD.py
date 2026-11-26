@@ -1,5 +1,5 @@
 import numpy as np
-from reference.numerical_integration import build_trapezoidal_matrix
+from reference.numerical_integration import build_integration_weights, compute_integral, normalize
 from reference.assembly import assemble_matrices
 from reference.mesh import build_mesh
 from config import c, q, L, n, T
@@ -18,17 +18,17 @@ class PGD():
 
         self.time_grid = time_grid
         self.n_steps = time_grid.shape[0]
-        self.timeMass = None
+        self.timeWeights = None
 
         self.parameter_grid = parameter_grid
         self.N_parameters = parameter_grid.shape[0]
-        self.parameterMass = None
+        self.parameterWeights = None
 
         self.X_list = None
         self.T_list = None
         self.Lbda_list = None
 
-    def __alternate_direction(self, iter_max):
+    def __alternate_direction(self, adi_conv_tol, adi_iter_max):
 
         X_n = np.ones(self.N+1, dtype = float)
         T_n = np.ones(self.n_steps + 1, dtype = float)
@@ -36,32 +36,37 @@ class PGD():
 
         return X_n, T_n, Lbda_n
 
-    def build_PGD(self, tol, max_modes):
+    def build_PGD(self, conv_tol, max_modes, adi_conv_tol, adi_iter_max):
 
         self.built = False
-        u = np.zeros( self.spatial_grid.shape[0] + 1, dtype = float)
         n = 0
-        conv_criterion = tol + 1 
+        conv_criterion = conv_tol + 1 
 
-        self.X_list, self.T_list, self.Lbda_list = [], [], []
+        self.X_list, self.T_list, self.Lbda_list = [np.zeros(self.N + 1, dtype = float)], [np.zeros(self.n_steps + 1)], [np.zeros(self.N_parameters)]
 
         _, h, elements = build_mesh(L, self.N)
         self.spatialMass, self.spatialStiffness = assemble_matrices(elements, h)
-        self.timeMass = build_trapezoidal_matrix(self.time_grid)
-        self
+        self.timeWeights = build_integration_weights(self.time_grid)
+        self.parametersWeights = build_integration_weights(self.parameter_grid)
 
-        while conv_criterion < tol and n < max_modes:
+        while conv_criterion > conv_tol and n < max_modes:
 
-            X_n, T_n, Lbda_n = self.__alternate_direction(self, self.N, self.n_steps, self.N_parameters)
+            X_n, T_n, Lbda_n = self.__alternate_direction(self, adi_conv_tol, adi_iter_max)
+            self.X_list.append(X_n)
+            self.T_list.append(T_n)
+            self.Lbda_list.append(Lbda_n)
+            
+            conv_criterion = self.__check_convergence(Lbda_n, self.Lbda_list[1])
+            n += 1
 
-            T_n, normT = self.normalize(T_n, self.timeMass)
-            X_n, normX = self.normalize(X_n, self.spatialMass)
+        self.X_list = self.X_list[1:]
+        self.T_list = self.T_list[1:]
+        self.Lbda_list = self.Lbda_list[1:]
 
-            Lbda_n *= normT*normX
+        self.built = True
+        self.N_PGD = n
 
-            self.__check_convergence()
-        
-        
+        return conv_criterion
 
     def __solve_FEM_problem(self, ):
         return None
@@ -73,6 +78,10 @@ class PGD():
     def __set_linear_system(self):
         return None
     
-    def __check_convergence(self):
-        return None
+    def __check_convergence(self, lambda_new, lambda_old):
+
+        norm_new = np.sqrt(compute_integral(lambda_new**2, self.parametersWeights))
+        norm_old = np.sqrt(compute_integral(lambda_old**2, self.parametersWeights))
+
+        return norm_new/norm_old
     

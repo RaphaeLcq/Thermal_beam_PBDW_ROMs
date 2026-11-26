@@ -27,4 +27,14 @@ def compute_integral(f, weights):
     Returns:
         int_F : sum_k (f(x_{k-1}) + f(x_k))/2 simeq int_omega f(w)dw
     """
-    return  weights & f
+    return  weights.T @ f
+
+def normalize(f, weights):
+
+    normalized_f = f.copy()
+    norm = compute_integral(f**2, weights)
+
+    normalized_f = f / norm 
+
+    return normalized_f, norm
+
