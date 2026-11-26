@@ -29,12 +29,20 @@ def compute_integral(f, weights):
     """
     return  weights.T @ f
 
-def normalize(f, weights):
+def normalize_weights(f, weights):
 
     normalized_f = f.copy()
-    norm = compute_integral(f**2, weights)
+    norm = np.sqrt(compute_integral(f**2, weights))
 
     normalized_f = f / norm 
 
     return normalized_f, norm
 
+def normalize_mass(f, M):
+
+    normalized_f = f.copy()
+
+    norm = np.sqrt( f.T @ M @ f )
+    normalized_f = f / norm
+
+    return normalized_f, norm
