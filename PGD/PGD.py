@@ -12,16 +12,16 @@ class PGD():
         
         self.N_PGD = None       
 
-        self.spatial_grid = spatial_grid
-        self.N = spatial_grid.shape[0]
+        self.spatial_grid = spatial_grid 
+        self.N = spatial_grid.shape[0] - 1 # So that N represents the number of elements and N + 1 the number of modes
         self.spatialMass = None
 
         self.time_grid = time_grid
-        self.n_steps = time_grid.shape[0]
+        self.n_steps = time_grid.shape[0] - 1 ## So that n_steps represents the number of steps after t_0
         self.timeWeights = None
 
         self.parameter_grid = parameter_grid
-        self.N_parameters = parameter_grid.shape[0]
+        self.N_parameters = parameter_grid.shape[0] # Number of parameter nodes
         self.parameterWeights = None
 
         self.X_list = None
@@ -40,15 +40,15 @@ class PGD():
         
         while conv_criterion > adi_conv_tol and p < adi_iter_max:
             
-            Lbda_n = self.__solve_ODE(X_n, T_n)
-            T_n = self.solve_system(X_n, Lbda_n)
-            X_n = self.__solve_FEM_problem(T_n, Lbda_n)
+            Lbda_n = self.__solve_time(X_n, T_n)
+            T_n = self.__solve_parameter(X_n, Lbda_n)
+            X_n = self.__solve_spatial(T_n, Lbda_n)
             X_n, normX = normalize_mass(X_n, self.spatialMass)
             T_n, normT = normalize_weights(T_n, self.timeWeights)
 
             Lbda_n *= normX * normT
 
-            self.__check_convergence(Lbda_n - Lbda_old, Lbda_old)
+            conv_criterion = self.__check_convergence(Lbda_n - Lbda_old, Lbda_old)
 
             Lbda_old = Lbda_n
             p += 1
@@ -69,7 +69,7 @@ class PGD():
         self.timeWeights = build_integration_weights(self.time_grid)
         self.parametersWeights = build_integration_weights(self.parameter_grid)
 
-        while conv_criterion > conv_tol and n < max_modes:
+        while conv_criterion > conv_tol and n < max_modes + 1:
 
             X_n, T_n, Lbda_n = self.__alternate_direction(self, adi_conv_tol, adi_iter_max)
             self.X_list.append(X_n)
@@ -79,6 +79,7 @@ class PGD():
             conv_criterion = self.__check_convergence(Lbda_n, self.Lbda_list[1])
             n += 1
 
+        ## Discard the initial first value from the PGD modes
         self.X_list = self.X_list[1:]
         self.T_list = self.T_list[1:]
         self.Lbda_list = self.Lbda_list[1:]
@@ -88,14 +89,14 @@ class PGD():
 
         return conv_criterion
 
-    def __solve_FEM_problem(self, ):
+    def __solve_spatial(self, ):
         return None
 
-    def __solve_ODE(self):
+    def __solve_time(self):
 
         return None
 
-    def __set_linear_system(self):
+    def __solve_parameter(self):
         return None
     
     def __check_convergence(self, lambda_new, lambda_old):
