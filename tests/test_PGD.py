@@ -1,5 +1,8 @@
 import numpy as np
 import pytest
+import importlib
+
+PGD_module = importlib.import_module("PGD.PGD")
 
 from PGD.PGD import PGD  
 
@@ -204,3 +207,415 @@ def test_convergence_criterion_rejects_zero_reference(pgd):
             lambda_new,
             lambda_old,
         )
+
+    
+    # ============================================================
+# ALTERNATING DIRECTION ALGORITHM
+# ============================================================
+
+def test_alternate_direction(pgd, monkeypatch):
+
+    pgd.spatialMass = np.eye(pgd.N + 1)
+    pgd.timeWeights = build_integration_weights(pgd.time_grid)
+
+    calls = []
+
+    def fake_solve_parameter(X, T):
+        calls.append("parameter")
+        return 2.0 * np.ones(pgd.N_parameters)
+
+    def fake_solve_time(X, Lbda):
+        calls.append("time")
+        return 3.0 * np.ones(pgd.n_steps + 1)
+
+    def fake_solve_spatial(T, Lbda):
+        calls.append("spatial")
+        return 4.0 * np.ones(pgd.N + 1)
+
+    monkeypatch.setattr(
+        pgd,
+        "_PGD__solve_parameter",
+        fake_solve_parameter,
+    )
+
+    monkeypatch.setattr(
+        pgd,
+        "_PGD__solve_time",
+        fake_solve_time,
+    )
+
+    monkeypatch.setattr(
+        pgd,
+        "_PGD__solve_spatial",
+        fake_solve_spatial,
+    )
+
+    X, T, Lbda = pgd._PGD__alternate_direction(
+        adi_conv_tol=1e-6,
+        adi_iter_max=2,
+    )
+    assert calls == ["parameter", "time", "spatial"]
+
+    assert X.shape == (pgd.N + 1,)
+    assert T.shape == (pgd.n_steps + 1,)
+    assert Lbda.shape == (pgd.N_parameters,)
+
+    assert np.all(np.isfinite(X))
+    assert np.all(np.isfinite(T))
+    assert np.all(np.isfinite(Lbda))
+
+    # Spatial and temporal normalization
+    assert np.isclose(X.T @ pgd.spatialMass @ X, 1.0)
+
+    assert np.isclose(
+        compute_integral(T**2, pgd.timeWeights),
+        1.0,
+    )
+
+def test_alternate_direction_normalization_factor(pgd, monkeypatch):
+
+    pgd.spatialMass = np.eye(pgd.N + 1)
+    pgd.timeWeights = build_integration_weights(pgd.time_grid)
+
+    monkeypatch.setattr(
+        pgd,
+        "_PGD__solve_parameter",
+        lambda X, T: 2.0 * np.ones(pgd.N_parameters),
+    )
+
+    monkeypatch.setattr(
+        pgd,
+        "_PGD__solve_time",
+        lambda X, Lbda: 3.0 * np.ones(pgd.n_steps + 1),
+    )
+
+    monkeypatch.setattr(
+        pgd,
+        "_PGD__solve_spatial",
+        lambda T, Lbda: 4.0 * np.ones(pgd.N + 1),
+    )
+
+    X, T, Lbda = pgd._PGD__alternate_direction(
+        adi_conv_tol=1e-6,
+        adi_iter_max=2,
+    )
+
+    normX = np.sqrt(pgd.N + 1)
+
+    normT = np.sqrt(
+        9.0 * np.sum(pgd.timeWeights)
+    )
+
+    expected = (
+        24
+        * np.sqrt(pgd.N + 1)
+        * np.sqrt(np.sum(pgd.timeWeights))
+        * np.ones(pgd.N_parameters)
+    )
+
+    np.testing.assert_allclose(Lbda, expected)
+
+def test_alternate_direction_zero_iterations(pgd, monkeypatch):
+
+    def unexpected_call(*args, **kwargs):
+        pytest.fail("A solver was called despite the iteration limit.")
+
+    monkeypatch.setattr(
+        pgd,
+        "_PGD__solve_parameter",
+        unexpected_call,
+    )
+
+    X, T, Lbda = pgd._PGD__alternate_direction(
+        adi_conv_tol=1e-6,
+        adi_iter_max=1,
+    )
+
+    assert np.allclose(X, 1.0)
+    assert np.allclose(T, 1.0)
+    assert np.allclose(Lbda, 1.0)
+
+# ============================================================
+# BUILD PGD
+# ============================================================
+
+def test_build_PGD_single_mode(pgd, monkeypatch):
+
+    X_expected = np.ones(pgd.N + 1)
+    T_expected = np.ones(pgd.n_steps + 1)
+    T_expected[0] = 0.0
+    Lbda_expected = np.ones(pgd.N_parameters)
+
+    calls = []
+
+    def fake_alternate_direction(adi_conv_tol, adi_iter_max):
+
+        calls.append((adi_conv_tol, adi_iter_max))
+
+        return (
+            X_expected.copy(),
+            T_expected.copy(),
+            Lbda_expected.copy(),
+        )
+
+    monkeypatch.setattr(
+        pgd,
+        "_PGD__alternate_direction",
+        fake_alternate_direction,
+    )
+
+    result = pgd.build_PGD(
+        conv_tol=1.1,
+        max_modes=5,
+        adi_conv_tol=1e-6,
+        adi_iter_max=10,
+    )
+
+    assert len(calls) == 1
+
+    assert pgd.built is True
+    assert pgd.N_PGD == 1
+
+    assert len(pgd.X_list) == 1
+    assert len(pgd.T_list) == 1
+    assert len(pgd.Lbda_list) == 1
+
+    assert np.allclose(pgd.X_list[0], X_expected)
+    assert np.allclose(pgd.T_list[0], T_expected)
+    assert np.allclose(pgd.Lbda_list[0], Lbda_expected)
+
+    assert np.isclose(result, 1.0)
+
+def test_build_PGD_discards_initial_zero_modes(pgd, monkeypatch):
+
+    X_expected = np.arange(pgd.N + 1, dtype=float)
+    T_expected = np.arange(pgd.n_steps + 1, dtype=float)
+    Lbda_expected = np.arange(pgd.N_parameters, dtype=float) + 1.0
+
+    monkeypatch.setattr(
+        pgd,
+        "_PGD__alternate_direction",
+        lambda *args: (
+            X_expected.copy(),
+            T_expected.copy(),
+            Lbda_expected.copy(),
+        ),
+    )
+
+    pgd.build_PGD(
+        conv_tol=1.1,
+        max_modes=5,
+        adi_conv_tol=1e-6,
+        adi_iter_max=10,
+    )
+
+    assert not np.allclose(pgd.X_list[0], 0.0)
+    assert not np.allclose(pgd.T_list[0], 0.0)
+    assert not np.allclose(pgd.Lbda_list[0], 0.0)
+
+    assert pgd.T_list[0][0] == T_expected[0]    
+
+def test_build_PGD_maximum_modes(pgd, monkeypatch):
+
+    calls = []
+
+    def fake_alternate_direction(*args):
+
+        calls.append(1)
+
+        return (
+            np.ones(pgd.N + 1),
+            np.ones(pgd.n_steps + 1),
+            np.ones(pgd.N_parameters),
+        )
+
+    monkeypatch.setattr(
+        pgd,
+        "_PGD__alternate_direction",
+        fake_alternate_direction,
+    )
+
+    max_modes = 3
+
+    pgd.build_PGD(
+        conv_tol=0.5,
+        max_modes=max_modes,
+        adi_conv_tol=1e-6,
+        adi_iter_max=10,
+    )
+
+    # The current implementation uses n < max_modes + 1.
+    assert len(calls) == max_modes + 1
+    assert pgd.N_PGD == max_modes + 1
+
+# ============================================================
+# SOLVER WRAPPERS
+# ============================================================
+
+def prepare_pgd_solver_attributes(pgd):
+
+    pgd.spatialMass = np.eye(pgd.N + 1)
+    pgd.spatialStiffness = np.eye(pgd.N + 1)
+
+    pgd.timeWeights = build_integration_weights(pgd.time_grid)
+
+    pgd.X_list = [np.ones(pgd.N + 1)]
+    pgd.T_list = [np.ones(pgd.n_steps + 1)]
+    pgd.Lbda_list = [np.ones(pgd.N_parameters)]
+
+    pgd.Q = np.eye(pgd.N + 1)
+    pgd.g_t = np.ones(pgd.n_steps + 1)
+
+def test_solve_spatial_wrapper(pgd, monkeypatch):
+
+    prepare_pgd_solver_attributes(pgd)
+
+    expected = np.arange(pgd.N + 1, dtype=float)
+
+    received = {}
+
+    def fake_solve_spatial(*args):
+
+        received["args"] = args
+
+        return expected.copy()
+
+    monkeypatch.setattr(
+        PGD_module,
+        "solve_spatial",
+        fake_solve_spatial,
+    )
+
+    T_n = np.ones(pgd.n_steps + 1)
+    Lbda_n = np.ones(pgd.N_parameters)
+
+    result = pgd._PGD__solve_spatial(T_n, Lbda_n)
+
+    args = received["args"]
+
+    assert len(args) == 13
+
+    assert args[0] is T_n
+    assert args[1] is Lbda_n
+
+    assert args[2] is pgd.X_list
+    assert args[3] is pgd.T_list
+    assert args[4] is pgd.Lbda_list
+
+    assert args[5] is pgd.spatialMass
+    assert args[6] is pgd.spatialStiffness
+
+    assert args[7] is pgd.timeDerivationMatrix
+    assert args[8] is pgd.timeWeights
+
+    assert args[9] is pgd.parameter_grid
+    assert args[10] is pgd.parameterWeights
+
+    assert args[11] is pgd.Q
+    assert args[12] is pgd.g_t
+
+    assert np.array_equal(result, expected)
+
+def test_solve_time_wrapper(pgd, monkeypatch):
+
+    prepare_pgd_solver_attributes(pgd)
+
+    expected = np.arange(pgd.n_steps + 1, dtype=float)
+
+    received = {}
+
+    def fake_implicit_euler(*args):
+
+        received["args"] = args
+
+        return expected.copy()
+
+    monkeypatch.setattr(
+        PGD_module,
+        "implicit_euler",
+        fake_implicit_euler,
+    )
+
+    X_n = np.ones(pgd.N + 1)
+    Lbda_n = np.ones(pgd.N_parameters)
+
+    result = pgd._PGD__solve_time(X_n, Lbda_n)
+
+    args = received["args"]
+
+    assert len(args) == 12
+
+    assert args[0] is X_n
+    assert args[1] is Lbda_n
+
+    assert args[2] is pgd.X_list
+    assert args[3] is pgd.T_list
+    assert args[4] is pgd.Lbda_list
+
+    assert args[5] is pgd.M
+    assert args[6] is pgd.K
+
+    assert args[7] is pgd.timeDerivationMatrix
+    assert args[8] is pgd.parameter_grid
+    assert args[9] is pgd.parameterWeights
+    assert args[10] is pgd.F
+
+    assert np.array_equal(
+        args[11],
+        np.ones(pgd.n_steps),
+    )
+
+    assert np.array_equal(result, expected)
+
+def test_solve_parameter_wrapper(pgd, monkeypatch):
+
+    prepare_pgd_solver_attributes(pgd)
+
+    expected = np.arange(pgd.N_parameters, dtype=float)
+
+    received = {}
+
+    def fake_build_Lbda(*args):
+
+        received["args"] = args
+
+        return expected.copy()
+
+    monkeypatch.setattr(
+        PGD_module,
+        "build_Lbda",
+        fake_build_Lbda,
+    )
+
+    X_n = np.ones(pgd.N + 1)
+    T_n = np.ones(pgd.n_steps + 1)
+
+    result = pgd._PGD__solve_parameter(X_n, T_n)
+
+    args = received["args"]
+
+    assert len(args) == 12
+
+    assert args[0] is X_n
+    assert args[1] is T_n
+
+    assert args[2] is pgd.X_list
+    assert args[3] is pgd.T_list
+    assert args[4] is pgd.Lbda_list
+
+    assert args[5] is pgd.M
+    assert args[6] is pgd.K
+
+    assert args[7] is pgd.timeDerivationMatrix
+    assert args[8] is pgd.timeWeights
+
+    assert args[9] is pgd.F
+
+    assert np.array_equal(
+        args[10],
+        np.ones(pgd.n_steps),
+    )
+
+    assert args[11] is pgd.parameter_grid
+
+    assert np.array_equal(result, expected)

@@ -4,7 +4,6 @@ import sys
 parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, parent_dir)
 
-
 import numpy as np
 from reference.numerical_integration import build_integration_weights, compute_integral, normalize_weights, normalize_mass
 from reference.assembly import assemble_matrices, assemble_load
@@ -25,7 +24,7 @@ class PGD():
         self.X_list = None
         self.T_list = None
         self.Lbda_list = None
-        
+
         self.spatial_grid = spatial_grid
         self.N = spatial_grid.shape[0] - 1
 
@@ -61,7 +60,7 @@ class PGD():
         
         p = 1
         
-        while conv_criterion > adi_conv_tol and p < adi_iter_max:
+        while conv_criterion > adi_conv_tol and p < adi_iter_max :
             
             Lbda_n = self.__solve_parameter(X_n, T_n)
             T_n = self.__solve_time(X_n, Lbda_n)
