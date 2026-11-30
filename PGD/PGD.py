@@ -12,7 +12,8 @@ from reference.mesh import build_mesh
 from config import c, q, L, n_steps, dt, T, N
 
 from solve_time import implicit_euler, build_D
-
+from solve_parameter import build_Lbda
+from solve_spatial import solve_spatial
 class PGD():
 
     def __init__(self, spatial_grid, time_grid, parameter_grid):
@@ -104,16 +105,24 @@ class PGD():
 
         return conv_criterion
 
-    def __solve_spatial(self, ):
-        return None
+    def __solve_spatial(self, T_n, Lbda_n):
+        return solve_spatial(
+            T_n, Lbda_n,
+            self.X_list, self.T_list, self.Lbda_list,
+            self.spatialMass, self.spatialStiffness,
+            self.timeDerivationMatrix, self.timeWeights,
+            self.parameter_grid, self.parametersWeights,
+            self.Q, self.g_t,
+        )
 
     def __solve_time(self, X_n, Lbda_n):
         
         return implicit_euler(X_n, Lbda_n, self.X_list, self.T_list, self.Lbda_list, self.M, self.K, self.timeDerivationMatrix, self.parameter_grid,
-                            self.self.parameterWeights, self.F, np.ones(self.n_steps) )
+                            self.self.parameterWeights, self.F, np.ones(self.n_steps, dtype = float) )
 
-    def __solve_parameter(self):
-        return None
+    def __solve_parameter(self, X, T):
+        return build_Lbda(X, T, self.X_list, self.T_list, self.Lbda_list, self.M, self.K, self.timeDerivationMatrix, self.timeWeights, 
+                          self.F, np.ones(self.n_steps, dtype = float), self.parameter_grid)
     
     def __check_convergence(self, lambda_new, lambda_old):
 
