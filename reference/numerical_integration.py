@@ -31,7 +31,11 @@ def compute_integral(f, weights):
 
 def normalize_weights(f, weights):
 
+    if np.all(f == 0):
+        raise ValueError("A null function was given to normalize")
+
     normalized_f = f.copy()
+
     norm = np.sqrt(compute_integral(f**2, weights))
 
     normalized_f = f / norm 
@@ -39,6 +43,8 @@ def normalize_weights(f, weights):
     return normalized_f, norm
 
 def normalize_mass(f, M):
+    if np.all(f == 0):
+        raise ValueError("A null function was given to normalize")
 
     normalized_f = f.copy()
 

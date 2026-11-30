@@ -1,9 +1,9 @@
 import numpy as np
 
-def ref_sol(x, t, q, k, alpha, L, N_max = 50, tol=1e-6):
+def ref_sol(x, t, q, c, alpha, L, N_max = 50, tol=1e-6):
     """ Reference solution to the 1D thermal problem in a beam
 
-    u_ref(x,t) = q/k * (L-x)
+    u_ref(x,t) = q/(c * alpha) * (L-x)
                  - sum_{n>=0} C/(2n+1)^2 * cos((2n+1) pi x / (2L))
                               * exp(-alpha * ((2n+1) pi / (2L))^2 * t),
     with C = 8 q L / (k pi^2)   (zero initial condition, u(L,t)=0).
@@ -25,8 +25,8 @@ def ref_sol(x, t, q, k, alpha, L, N_max = 50, tol=1e-6):
     x = np.asarray(x, dtype=float)[None, :]   # (1, N+1)
     t = np.asarray(t, dtype=float)[:, None]   # (n_steps+1, 1)
 
-    C = 8 * q * L / (k * np.pi**2)  
-    u_ref = np.broadcast_to(q / k * (L - x), (t.shape[0], x.shape[1])).copy()
+    C = 8 * q * L / (c * alpha * np.pi**2)  
+    u_ref = np.broadcast_to(q / (c * alpha) * (L - x), (t.shape[0], x.shape[1])).copy()
 
     for n in range(N_max):
         lam = (2 * n + 1) * np.pi / (2 * L)

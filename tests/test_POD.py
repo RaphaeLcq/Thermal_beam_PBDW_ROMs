@@ -235,7 +235,7 @@ def test_pod_matches_analytic_solution_at_unseen_parameter(pde):
     pod.set_reduced_matrices(pde["M"], pde["K"], pde["F"])
 
     u_pod = pod.approximate_timespace(ALPHA_TEST, n_steps, dt)
-    u_ref = reference_sol.ref_sol(pde["x"], t, q, c * ALPHA_TEST, ALPHA_TEST, L, 50)
+    u_ref = reference_sol.ref_sol(pde["x"], t, q, c, ALPHA_TEST, L, 50)
 
     assert u_pod.shape == u_ref.shape
     assert rel_err(u_pod, u_ref) < PDE_REL_ERR_TOL
@@ -250,7 +250,7 @@ def test_pod_at_training_parameter_is_at_least_as_good(pde):
 
     def err_at(alpha):
         u_pod = pod.approximate_timespace(alpha, n_steps, dt)
-        u_ref = reference_sol.ref_sol(pde["x"], t, q, c * alpha, alpha, L, 50)
+        u_ref = reference_sol.ref_sol(pde["x"], t, q, c, alpha, L, 50)
         return rel_err(u_pod, u_ref)
 
     train_alpha = build_snapshots.generate_paramer_grid(*ALPHA_RANGE, N_TRAIN)[3]
