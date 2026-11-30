@@ -1,0 +1,32 @@
+import os
+import sys
+
+parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, parent_dir)
+
+import numpy as np
+from reference.numerical_integration import compute_integral
+
+def compute_left_coefficients(X, M, K, T, D, w_t, alpha):
+    """ This works only because T(0) = 0. alpha can be a float or an array. """
+    a = compute_integral(T[1:] * (D @ T[1:]), w_t[1:]) * (X @ M @ X)
+    b = (X @ K @ X) * compute_integral(T * T, w_t)
+    return a + alpha * b
+
+
+def compute_RHS(X, T, X_list, T_list, Lbda_list, M, K, D, w_t, Q, g_t, alpha):
+    """ Returns the RHS at every alpha of the grid (array of size N_parameters). """
+    RHS = (X @ Q) * compute_integral(T[1:] * g_t, w_t[1:]) * np.ones_like(alpha)
+
+    for X_k, T_k, Lbda_k in zip(X_list, T_list, Lbda_list):
+        I_M = compute_integral(T[1:] * (D @ T_k[1:]), w_t[1:])
+        I_K = compute_integral(T * T_k, w_t)
+        RHS -= Lbda_k * ((X @ M @ X_k) * I_M + alpha * (X @ K @ X_k) * I_K)
+
+    return RHS
+
+
+def build_Lbda(X, T, X_list, T_list, Lbda_list, M, K, D, w_t, Q, g_t, parameter_grid):
+    RHS = compute_RHS(X, T, X_list, T_list, Lbda_list, M, K, D, w_t, Q, g_t, parameter_grid)
+    left = compute_left_coefficients(X, M, K, T, D, w_t, parameter_grid)
+    return RHS / left

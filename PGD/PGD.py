@@ -7,9 +7,11 @@ sys.path.insert(0, parent_dir)
 
 import numpy as np
 from reference.numerical_integration import build_integration_weights, compute_integral, normalize_weights, normalize_mass
-from reference.assembly import assemble_matrices
+from reference.assembly import assemble_matrices, assemble_load
 from reference.mesh import build_mesh
-from config import c, q, L, n_steps, T, N
+from config import c, q, L, n_steps, dt, T, N
+
+from solve_time import implicit_euler, build_D
 
 class PGD():
 
@@ -29,11 +31,17 @@ class PGD():
 
         self.parameter_grid = parameter_grid
         self.N_parameters = parameter_grid.shape[0] # Number of parameter nodes
-        self.parameterWeights = None
+        self.parameterWeights = build_integration_weights(self.parameter_grid)
 
         self.X_list = None
         self.T_list = None
         self.Lbda_list = None
+
+        self.timeDerivationMatrix = build_D(n_steps, dt)
+
+        self.elements, self.h = build_mesh(L, N)
+        self.M, self.K = assemble_matrices(self.elements, self.h)
+        self.F = assemble_load(N, q, c)
 
     def __alternate_direction(self, adi_conv_tol, adi_iter_max):
 
@@ -99,9 +107,10 @@ class PGD():
     def __solve_spatial(self, ):
         return None
 
-    def __solve_time(self):
-
-        return None
+    def __solve_time(self, X_n, Lbda_n):
+        
+        return implicit_euler(X_n, Lbda_n, self.X_list, self.T_list, self.Lbda_list, self.M, self.K, self.timeDerivationMatrix, self.parameter_grid,
+                            self.self.parameterWeights, self.F, np.ones(self.n_steps) )
 
     def __solve_parameter(self):
         return None
