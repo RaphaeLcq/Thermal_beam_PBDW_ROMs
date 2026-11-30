@@ -1,3 +1,5 @@
+# AI Generated
+
 import numpy as np
 from reference.assembly import loc_stiff, loc_mass
 
