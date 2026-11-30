@@ -2,7 +2,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 
-def heat_map(x, t, u):
+def heat_map(x, t, u, title = "Space-time heatmap of u"):
     """ Plot a 2D heatmap of the spacetime u function
 
     Args:
@@ -18,7 +18,7 @@ def heat_map(x, t, u):
     fig.colorbar(mesh, ax=ax, label="u(x, t)")
     ax.set_xlabel("x")
     ax.set_ylabel("t")
-    ax.set_title("Space-time heatmap of u")
+    ax.set_title(title)
     plt.tight_layout()
     plt.show()
     return None

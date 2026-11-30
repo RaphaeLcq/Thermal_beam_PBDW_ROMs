@@ -9,7 +9,7 @@ import numpy as np
 from reference.numerical_integration import build_integration_weights, compute_integral, normalize_weights, normalize_mass
 from reference.assembly import assemble_matrices
 from reference.mesh import build_mesh
-from config import c, q, L, n, T
+from config import c, q, L, n_steps, T, N
 
 class PGD():
 
@@ -47,8 +47,8 @@ class PGD():
         
         while conv_criterion > adi_conv_tol and p < adi_iter_max:
             
-            Lbda_n = self.__solve_time(X_n, T_n)
-            T_n = self.__solve_parameter(X_n, Lbda_n)
+            Lbda_n = self.__solve_parameter(X_n, T_n)
+            T_n = self.__solve_time(X_n, Lbda_n)
             X_n = self.__solve_spatial(T_n, Lbda_n)
             X_n, normX = normalize_mass(X_n, self.spatialMass)
             T_n, normT = normalize_weights(T_n, self.timeWeights)
@@ -57,7 +57,7 @@ class PGD():
 
             conv_criterion = self.__check_convergence(Lbda_n - Lbda_old, Lbda_old)
 
-            Lbda_old = Lbda_n
+            Lbda_old = Lbda_n.copy()
             p += 1
 
         return X_n, T_n, Lbda_n
@@ -74,7 +74,7 @@ class PGD():
         _, h, elements = build_mesh(L, self.N)
         self.spatialMass, self.spatialStiffness = assemble_matrices(elements, h)
         self.timeWeights = build_integration_weights(self.time_grid)
-        self.parametersWeights = build_integration_weights(self.parameter_grid)
+        self.parameterWeights = build_integration_weights(self.parameter_grid)
 
         while conv_criterion > conv_tol and n < max_modes + 1:
 
@@ -108,8 +108,8 @@ class PGD():
     
     def __check_convergence(self, lambda_new, lambda_old):
 
-        norm_new = np.sqrt(compute_integral(lambda_new**2, self.parametersWeights))
-        norm_old = np.sqrt(compute_integral(lambda_old**2, self.parametersWeights))
+        norm_new = np.sqrt(compute_integral(lambda_new**2, self.parameterWeights))
+        norm_old = np.sqrt(compute_integral(lambda_old**2, self.parameterWeights))
 
         return norm_new/norm_old
     

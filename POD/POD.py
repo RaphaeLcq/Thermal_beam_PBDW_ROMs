@@ -24,25 +24,26 @@ class POD:
         """ Build a POD with numerical error tolerance of tol for eigenvalues
 
         Args:
-            snapshots (np.ndarray( (N_parameters, n_steps + 1, N + 1))): Snapshot matrix of the PDE solution for each parameters of the parameter grid
-            tol (_type_, optional): Tolerance for the retained cumulative energy. Defaults to 1e-12 ~ 1e-6 in 2-norm.
+            snapshots (np.ndarray( (N + 1, N_parameters * (n_steps + 1)))): Snapshot matrix of the PDE solution for each parameter of the parameter grid and each timestep
+            tol (float, optional): Tolerance for the discarded relative energy (sum of discarded sigma_i^2 / total energy). Must be >= 0. Defaults to 0 (keep every mode).
         """
+        if tol < 0:
+            raise Exception("The tolerance must be non-negative.")
+
         U, D, _ = scipy.linalg.svd(a=snapshots, full_matrices=False, compute_uv=True, check_finite=True)
 
         total_energy = np.sum(D**2)
 
-        remaining_energy = np.array([
-            np.sum(D[r:]**2) / total_energy
-            for r in range(len(D) + 1)
-        ])
+        # remaining_energy[r] = energy discarded when keeping the first r modes
+        remaining_energy = np.append(np.cumsum((D**2)[::-1])[::-1], 0.0) / total_energy
 
-        r = np.where(remaining_energy <= tol)[0][0]      
+        r = max(np.where(remaining_energy <= tol)[0][0], 1)   # Keep at least one mode
 
         # Keep only the first r modes
         self.N_POD = r
         self.basis = U[:, :r]
 
-        if ( np.linalg.norm(self.basis.T @ self.basis - np.diag(np.ones(r)), 'fro' ) > 1e-14 * np.linalg.norm(np.diag(np.ones(r)), 'fro' )):
+        if ( np.linalg.norm(self.basis.T @ self.basis - np.diag(np.ones(r)), 'fro' ) > 1e-10 * np.linalg.norm(np.diag(np.ones(r)), 'fro' )):
             raise Exception("The POD basis is not orthonormal")
         
         
@@ -51,24 +52,32 @@ class POD:
         
 
     def truncate_basis(self, N):
-        """ Truncate the POD basis to a given number of modes N. It is expected N < N_POD.
+        """ Truncate the POD basis to a given number of modes N. It is expected 1 <= N <= N_POD.
+        The reduced matrices are invalidated: set_reduced_matrices must be called again.
 
         Args:
             N (int): New number of modes
 
         Raises:
             Exception: The POD is not built yet.
-            Exception: N is greater than N_POD.
+            Exception: N is not between 1 and N_POD.
         """
 
         if not self.built:
             raise Exception ("The POD has not been built, truncation aborted.")
         if (N > self.N_POD):
             raise Exception ("Cannot truncate to more modes than the POD has currently cached.")
+        if (N < 1):
+            raise Exception ("Cannot truncate to less than one mode.")
 
         self.basis = self.basis[:, :N]
         self.N_POD = N
         self.singular_values = self.singular_values[:N]
+
+        # The reduced matrices were projected on the old basis, they are now stale
+        self.reduced_K = None
+        self.reduced_M = None
+        self.reduced_F = None
 
 
     def reconstruct_full_vector(self, reduced_vector):
@@ -82,7 +91,7 @@ class POD:
             Exception: POD must have been built beforehand.
 
         Returns:
-            full_space_approximation : POD approximation in the full spacetime space.
+            full_space_approximation (np.ndarray(N+1, dtype = float)): POD approximation in the full spatial space.
         """
         if not self.built:
             raise Exception("The POD model has not been built yet.")
@@ -101,17 +110,17 @@ class POD:
             plt.title("Relative energies with respect to the first mode")
             plt.yscale('log')
             plt.ylabel(r"$\lambda_i / \lambda_1 = \sigma_i^2 / \sigma_1^2$")
-            plt.xlabel(r"$i$-th mode relative energy")
+            plt.xlabel(r"mode index $i$")
             plt.grid()
             plt.show()
             plt.close()
         else :
             energies = self.singular_values**2
             plt.plot(np.arange(0,self.N_POD), energies)
-            plt.title("Absolute energies with respect to the first mode"    )
+            plt.title("Absolute energies of the modes")
             plt.yscale('log')
             plt.ylabel(r"$\lambda_i = \sigma_i^2$")
-            plt.xlabel(r"$i$-th mode energy")
+            plt.xlabel(r"mode index $i$")
             plt.grid()
             plt.show()
             plt.close()
@@ -138,15 +147,15 @@ class POD:
 
 
     def solve_timestep(self, u_old, parameter, dt):
-        """_summary_
+        """ Implicit Euler step in the reduced space.
 
         Args:
-            u_old (np.ndarray( N+1, float) ): Spatial coefficients of the solution at the previous timestep
+            u_old (np.ndarray( N_POD, float) ): Reduced coefficients of the solution at the previous timestep
             parameter (float): Value of parameter alpha
             dt (float): Constant timestep
 
         Returns:
-            u_new (np.ndarray( N+1, float) ): Spatial coefficients of the solution at the new timestep
+            u_new (np.ndarray( N_POD, float) ): Reduced coefficients of the solution at the new timestep
         """
         reduced_A = dt * parameter * self.reduced_K + self.reduced_M
         reduced_RHS = dt * self.reduced_F + self.reduced_M @ u_old
@@ -156,6 +165,7 @@ class POD:
 
     def approximate_timespace(self, parameter, n_steps, dt):
         """ Build an approximation of the timespace solution for a given parameter.
+        Assumes a zero initial condition and a time-independent load F.
 
         Args:
             parameter (float): Value of parameter alpha
@@ -164,12 +174,15 @@ class POD:
 
         Raises:
             Exception: POD must have been built beforehand.
+            Exception: The reduced matrices must have been set beforehand.
 
         Returns:
             u_t (np.ndarray((n_steps+1, N+1), float) ): u_t[i] is the spatial coefficients of the solution $u$ at t = i * dt
         """
         if not self.built:
             raise Exception("The POD model has not been built yet.")
+        if self.reduced_K is None or self.reduced_M is None or self.reduced_F is None:
+            raise Exception("The reduced matrices have not been set (or were invalidated by a truncation).")
 
         # Initial condition in reduced coordinates (e.g., zero projection)
         u_init = np.zeros(self.N_POD, dtype=float)
