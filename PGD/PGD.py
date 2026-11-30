@@ -70,7 +70,7 @@ class PGD():
         conv_criterion = conv_tol + 1 
 
         self.X_list, self.T_list, self.Lbda_list = [np.zeros(self.N + 1, dtype = float)], [np.zeros(self.n_steps + 1)], [np.zeros(self.N_parameters)]
-
+        self.T_list[0][0] = 0.0
         _, h, elements = build_mesh(L, self.N)
         self.spatialMass, self.spatialStiffness = assemble_matrices(elements, h)
         self.timeWeights = build_integration_weights(self.time_grid)
