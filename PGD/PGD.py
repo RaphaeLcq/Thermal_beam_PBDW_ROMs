@@ -82,7 +82,7 @@ class PGD():
         self.X_list, self.T_list, self.Lbda_list = [np.zeros(self.N + 1, dtype = float)], [np.zeros(self.n_steps + 1)], [np.zeros(self.N_parameters)]
         self.T_list[0][0] = 0.0
 
-        while conv_criterion > conv_tol and n < max_modes + 1:
+        while conv_criterion > conv_tol and n < max_modes :
 
             X_n, T_n, Lbda_n = self.__alternate_direction(adi_conv_tol, adi_iter_max)
             self.X_list.append(X_n)
@@ -111,6 +111,7 @@ class PGD():
             self.timeDerivationMatrix, self.timeWeights,
             self.parameter_grid, self.parameterWeights,
             self.F, np.ones(n_steps, dtype = float),
+            dirichlet_dofs=np.array([self.N])
         )
 
     def __solve_time(self, X_n, Lbda_n):

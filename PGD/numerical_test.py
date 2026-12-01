@@ -6,7 +6,6 @@ sys.path.insert(0, parent_dir)
 
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.ticker import LogLocator
 
 from PGD import PGD
 
