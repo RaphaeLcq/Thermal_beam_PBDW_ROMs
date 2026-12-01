@@ -1,5 +1,5 @@
 """
-Findable parameters seciton 2.2 of Louis SCHULER PhD manuscript
+Findable parameters section 2.2 of Louis SCHULER PhD manuscript
 
 """
 
@@ -9,7 +9,6 @@ import numpy as np
 c = 1
 q = 1
 L = 1
-
 
 
 # Numerical parameters
