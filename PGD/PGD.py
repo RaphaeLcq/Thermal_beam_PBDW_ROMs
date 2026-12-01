@@ -13,6 +13,7 @@ from config import c, q, L, n_steps, dt, T, N
 from PGD.solve_time import implicit_euler, build_D
 from PGD.solve_parameter import build_Lbda
 from PGD.solve_spatial import solve_spatial
+
 class PGD():
 
     def __init__(self, spatial_grid, h, elements, time_grid, parameter_grid):

@@ -5,3 +5,5 @@ __pycache__/
 .venv/
 .coverage
 htmlcov/
+.ipynb_checkpoints/
+.ipynb
