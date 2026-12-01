@@ -15,7 +15,7 @@ from reference import mesh
 
 a = 0.8e-1
 b = 1.2e-1
-N_parameters = 900
+N_parameters = 200
 dmu = (b - a)/N_parameters
 
 alpha_test =  1.1e-1
@@ -34,7 +34,6 @@ adi_conv_tol = 1e-4
 adi_iter_max = 10
 
 beamPGD.build_PGD(conv_tol, max_modes, adi_conv_tol, adi_iter_max)
-print(beamPGD.N_PGD)
 
 u_traj = beamPGD.reconstruct_spacetime_trajectory(alpha_index)
 
@@ -45,13 +44,25 @@ u_ref = reference_sol.ref_sol(x, t, q, c, alpha_test, L, 50)
 plot_module.heat_map(x = x,t = t, u = u_ref)
 
 modes_index = np.arange(0, beamPGD.N_PGD) + 1
-plt.plot(modes_index, beamPGD.criteron_history)
-
+plt.plot(modes_index, beamPGD.criteron_history, marker = 'o')
 plt.yscale('log')
+plt.ylabel('Amplitude')
 plt.ylim(1e-3, 1)
+plt.xlabel('Mode')
 plt.xlim(0, 20)
 plt.xticks(np.arange(0, 21, 2))
 plt.grid(which='major', linestyle='-')
 plt.grid(which='minor', linestyle=':')
+plt.show()
+plt.close()
+
+fig, axs = plt.subplots(3,3)
+for i in range(3):
+    axs[i,0].plot(x, beamPGD.X_list[i])
+    # axs[i,0].title(r'$x$ [m]')
+    axs[i,1].plot(t, beamPGD.T_list[i])
+    # axs[i,1].title(r'$t$ [s]')
+    axs[i,2].plot(alpha_grid, beamPGD.Lbda_list[i])
+    # axs[i,2].title(r'$\alpha$')
 plt.show()
 plt.close()

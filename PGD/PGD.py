@@ -51,23 +51,21 @@ class PGD():
         X_n = np.ones(self.N+1, dtype = float)
         T_n = np.ones(self.n_steps + 1, dtype = float)
         Lbda_n = np.ones(self.N_parameters, dtype = float)
-        Lbda_old = np.ones(self.N_parameters, dtype = float)
+        T_old = np.ones(self.n_steps + 1, dtype = float)
         conv_criterion = adi_conv_tol + 1
         
-        p = 1
+        p = 0
         
         while conv_criterion > adi_conv_tol and p < adi_iter_max :
             
-            Lbda_n = self.__solve_parameter(X_n, T_n)
             T_n = self.__solve_time(X_n, Lbda_n)
+            Lbda_n = self.__solve_parameter(X_n, T_n)
+            Lbda_n, _ = normalize_weights(Lbda_n, self.parameterWeights)
             X_n = self.__solve_spatial(T_n, Lbda_n)
-            X_n, normX = normalize_mass(X_n, self.M)
-            T_n, normT = normalize_weights(T_n, self.timeWeights)
+            X_n, _ = normalize_mass(X_n, self.M)
 
-            Lbda_n *= normX * normT
-
-            conv_criterion = self.__check_convergence(Lbda_n - Lbda_old, Lbda_old)
-            Lbda_old = Lbda_n.copy()
+            conv_criterion = self.__check_convergence(T_n - T_old, T_old)
+            T_old = T_n.copy()
             p += 1
 
         return X_n, T_n, Lbda_n
@@ -89,7 +87,7 @@ class PGD():
             self.T_list.append(T_n)
             self.Lbda_list.append(Lbda_n)
             
-            conv_criterion = self.__check_convergence(Lbda_n, self.Lbda_list[1])
+            conv_criterion = self.__check_convergence(T_n, self.T_list[1])
             self.criteron_history.append(conv_criterion)
             n += 1
 
@@ -124,13 +122,12 @@ class PGD():
         return build_Lbda(X, T, self.X_list, self.T_list, self.Lbda_list, self.M, self.K, self.timeDerivationMatrix, self.timeWeights, 
                           self.F, np.ones(self.n_steps, dtype = float), self.parameter_grid)
     
-    def __check_convergence(self, lambda_new, lambda_old):
-
+    def __check_convergence(self, T_new, T_old):
         norm_new = np.sqrt(
-            compute_integral(lambda_new**2, self.parameterWeights)
+            compute_integral(T_new**2, self.timeWeights)
         )
         norm_old = np.sqrt(
-            compute_integral(lambda_old**2, self.parameterWeights)
+            compute_integral(T_old**2, self.timeWeights)
         )
 
         if norm_old == 0.0:
