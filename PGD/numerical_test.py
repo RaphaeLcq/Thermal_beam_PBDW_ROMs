@@ -15,7 +15,7 @@ from reference import mesh
 
 a = 0.8e-1
 b = 1.2e-1
-N_parameters = 100
+N_parameters = 50
 dmu = (b - a)/N_parameters
 
 alpha_test =  1.1e-1
