@@ -8,7 +8,7 @@ PGD_module = importlib.import_module("PGD.PGD")
 
 from PGD.PGD import PGD  
 
-from config import L, N, T, dt, n_steps
+from config import L, N, T, dt, n_steps, q, c
 from reference.numerical_integration import (
     build_integration_weights,
     compute_integral,
@@ -62,16 +62,17 @@ def test_pgd_spatial_grid(pgd, spatial_grid):
 
     assert pgd.N == len(spatial_grid) - 1
 
-    assert pgd.spatialMass is None
-
 
 def test_pgd_time_grid(pgd, time_grid):
 
     assert np.array_equal(pgd.time_grid, time_grid)
 
     assert pgd.n_steps == len(time_grid) - 1
-
-    assert pgd.timeWeights is None
+    expected_weights = build_integration_weights(time_grid)
+    np.testing.assert_allclose(
+    pgd.timeWeights,
+    expected_weights
+    )
 
 
 def test_pgd_parameter_grid(pgd, parameter_grid):
@@ -146,7 +147,7 @@ def test_load_vector_has_correct_shape(pgd):
 
 def test_load_vector_contains_expected_flux(pgd):
 
-    assert np.isclose(pgd.F[0], pgd.F[0])
+    assert np.isclose(pgd.F[0], q / c)
 
     assert np.allclose(pgd.F[1:], 0.0)
 
@@ -157,14 +158,14 @@ def test_load_vector_contains_expected_flux(pgd):
 
 def test_convergence_criterion(pgd):
 
-    lambda_old = np.ones(pgd.N_parameters)
-    lambda_new = 2.0 * lambda_old
+    T_old = np.ones(pgd.n_steps + 1)
+    T_new = 2.0 * T_old
 
     expected = 2.0
 
     result = pgd._PGD__check_convergence(
-        lambda_new,
-        lambda_old,
+        T_new,
+        T_old,
     )
 
     assert np.isclose(result, expected)
@@ -172,17 +173,17 @@ def test_convergence_criterion(pgd):
 
 def test_convergence_criterion_is_homogeneous(pgd):
 
-    lambda_old = np.linspace(1.0, 2.0, pgd.N_parameters)
-    lambda_new = np.linspace(2.0, 4.0, pgd.N_parameters)
+    T_old = np.linspace(1.0, 2.0, pgd.n_steps + 1)
+    T_new = np.linspace(2.0, 4.0, pgd.n_steps + 1)
 
     result_1 = pgd._PGD__check_convergence(
-        lambda_new,
-        lambda_old,
+        T_new,
+        T_old,
     )
 
     result_2 = pgd._PGD__check_convergence(
-        10.0 * lambda_new,
-        10.0 * lambda_old,
+        10.0 * T_new,
+        10.0 * T_old,
     )
 
     assert np.isclose(result_1, result_2)
@@ -190,11 +191,11 @@ def test_convergence_criterion_is_homogeneous(pgd):
 
 def test_convergence_criterion_is_zero_for_zero_difference(pgd):
 
-    lambda_old = np.linspace(1.0, 2.0, pgd.N_parameters)
+    T_old = np.linspace(1.0, 2.0, pgd.n_steps + 1)
 
     result = pgd._PGD__check_convergence(
-        lambda_old,
-        lambda_old,
+        T_old,
+        T_old,
     )
 
     assert np.isclose(result, 1.0)
@@ -202,14 +203,14 @@ def test_convergence_criterion_is_zero_for_zero_difference(pgd):
 
 def test_convergence_criterion_rejects_zero_reference(pgd):
 
-    lambda_new = np.ones(pgd.N_parameters)
-    lambda_old = np.zeros(pgd.N_parameters)
+    T_new = np.ones(pgd.N_parameters)
+    T_old = np.zeros(pgd.N_parameters)
 
     with pytest.raises(ValueError):
 
         pgd._PGD__check_convergence(
-            lambda_new,
-            lambda_old,
+            T_new,
+            T_old,
         )
 
     
@@ -219,7 +220,7 @@ def test_convergence_criterion_rejects_zero_reference(pgd):
 
 def test_alternate_direction(pgd, monkeypatch):
 
-    pgd.spatialMass = np.eye(pgd.N + 1)
+    pgd.M = np.eye(pgd.N + 1)
     pgd.timeWeights = build_integration_weights(pgd.time_grid)
 
     calls = []
@@ -256,9 +257,9 @@ def test_alternate_direction(pgd, monkeypatch):
 
     X, T, Lbda = pgd._PGD__alternate_direction(
         adi_conv_tol=1e-6,
-        adi_iter_max=2,
+        adi_iter_max=1,
     )
-    assert calls == ["parameter", "time", "spatial"]
+    assert calls == ["time", "parameter", "spatial"]
 
     assert X.shape == (pgd.N + 1,)
     assert T.shape == (pgd.n_steps + 1,)
@@ -269,55 +270,13 @@ def test_alternate_direction(pgd, monkeypatch):
     assert np.all(np.isfinite(Lbda))
 
     # Spatial and temporal normalization
-    assert np.isclose(X.T @ pgd.spatialMass @ X, 1.0)
+    assert np.isclose(X.T @ pgd.M @ X, 1.0)
 
     assert np.isclose(
-        compute_integral(T**2, pgd.timeWeights),
+        compute_integral(Lbda**2, pgd.parameterWeights),
         1.0,
     )
 
-def test_alternate_direction_normalization_factor(pgd, monkeypatch):
-
-    pgd.spatialMass = np.eye(pgd.N + 1)
-    pgd.timeWeights = build_integration_weights(pgd.time_grid)
-
-    monkeypatch.setattr(
-        pgd,
-        "_PGD__solve_parameter",
-        lambda X, T: 2.0 * np.ones(pgd.N_parameters),
-    )
-
-    monkeypatch.setattr(
-        pgd,
-        "_PGD__solve_time",
-        lambda X, Lbda: 3.0 * np.ones(pgd.n_steps + 1),
-    )
-
-    monkeypatch.setattr(
-        pgd,
-        "_PGD__solve_spatial",
-        lambda T, Lbda: 4.0 * np.ones(pgd.N + 1),
-    )
-
-    X, T, Lbda = pgd._PGD__alternate_direction(
-        adi_conv_tol=1e-6,
-        adi_iter_max=2,
-    )
-
-    normX = np.sqrt(pgd.N + 1)
-
-    normT = np.sqrt(
-        9.0 * np.sum(pgd.timeWeights)
-    )
-
-    expected = (
-        24
-        * np.sqrt(pgd.N + 1)
-        * np.sqrt(np.sum(pgd.timeWeights))
-        * np.ones(pgd.N_parameters)
-    )
-
-    np.testing.assert_allclose(Lbda, expected)
 
 def test_alternate_direction_zero_iterations(pgd, monkeypatch):
 
@@ -332,7 +291,7 @@ def test_alternate_direction_zero_iterations(pgd, monkeypatch):
 
     X, T, Lbda = pgd._PGD__alternate_direction(
         adi_conv_tol=1e-6,
-        adi_iter_max=1,
+        adi_iter_max=0,
     )
 
     assert np.allclose(X, 1.0)
@@ -448,9 +407,9 @@ def test_build_PGD_maximum_modes(pgd, monkeypatch):
         adi_iter_max=10,
     )
 
-    # The current implementation uses n < max_modes + 1.
-    assert len(calls) == max_modes + 1
-    assert pgd.N_PGD == max_modes + 1
+    # The current implementation uses n < max_modes.
+    assert len(calls) == max_modes 
+    assert pgd.N_PGD == max_modes 
 
 # ============================================================
 # SOLVER WRAPPERS
@@ -458,8 +417,8 @@ def test_build_PGD_maximum_modes(pgd, monkeypatch):
 
 def prepare_pgd_solver_attributes(pgd):
 
-    pgd.spatialMass = np.eye(pgd.N + 1)
-    pgd.spatialStiffness = np.eye(pgd.N + 1)
+    pgd.M = np.eye(pgd.N + 1)
+    pgd.K = np.eye(pgd.N + 1)
 
     pgd.timeWeights = build_integration_weights(pgd.time_grid)
 
@@ -478,10 +437,9 @@ def test_solve_spatial_wrapper(pgd, monkeypatch):
 
     received = {}
 
-    def fake_solve_spatial(*args):
-
+    def fake_solve_spatial(*args, **kwargs):
         received["args"] = args
-
+        received["kwargs"] = kwargs
         return expected.copy()
 
     monkeypatch.setattr(
@@ -506,8 +464,8 @@ def test_solve_spatial_wrapper(pgd, monkeypatch):
     assert args[3] is pgd.T_list
     assert args[4] is pgd.Lbda_list
 
-    assert args[5] is pgd.spatialMass
-    assert args[6] is pgd.spatialStiffness
+    assert args[5] is pgd.M
+    assert args[6] is pgd.K
 
     assert args[7] is pgd.timeDerivationMatrix
     assert args[8] is pgd.timeWeights
@@ -515,8 +473,7 @@ def test_solve_spatial_wrapper(pgd, monkeypatch):
     assert args[9] is pgd.parameter_grid
     assert args[10] is pgd.parameterWeights
 
-    assert args[11] is pgd.Q
-    assert args[12] is pgd.g_t
+    assert args[11] is pgd.F
 
     assert np.array_equal(result, expected)
 

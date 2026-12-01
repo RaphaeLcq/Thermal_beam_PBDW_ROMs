@@ -15,7 +15,7 @@ from reference import mesh
 
 a = 0.8e-1
 b = 1.2e-1
-N_parameters = 200
+N_parameters = 100
 dmu = (b - a)/N_parameters
 
 alpha_test =  1.1e-1
@@ -59,10 +59,13 @@ plt.close()
 fig, axs = plt.subplots(3,3)
 for i in range(3):
     axs[i,0].plot(x, beamPGD.X_list[i])
-    # axs[i,0].title(r'$x$ [m]')
+    axs[i,0].set_xlabel(r'$x$ [m]')
+    axs[i,0].set_ylabel(fr'$X_{1+i}$')
     axs[i,1].plot(t, beamPGD.T_list[i])
-    # axs[i,1].title(r'$t$ [s]')
+    axs[i,1].set_xlabel(r'$t$ [s]')
+    axs[i,1].set_ylabel(fr'$T_{1+i}$')
     axs[i,2].plot(alpha_grid, beamPGD.Lbda_list[i])
-    # axs[i,2].title(r'$\alpha$')
+    axs[i,2].set_xlabel(r'$\alpha$')
+    axs[i,2].set_ylabel(fr'$\lambda_{1+i}$')
 plt.show()
 plt.close()
