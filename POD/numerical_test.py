@@ -13,7 +13,7 @@ from reference import mesh
 from utils import *
 
 x, h, elements = mesh.build_mesh(L, N)
-parameter_grid = build_snapshots.generate_paramer_grid(8e-2,1.2e-1,2)
+parameter_grid = parameter_grid.generate_paramer_grid(8e-2,1.2e-1,2)
 snapshots = build_snapshots.generate_snapshots(parameter_grid, x, t, q, c) # Shape (N+1, (n_steps + 1)*N_parameters)
 
 from POD import POD 

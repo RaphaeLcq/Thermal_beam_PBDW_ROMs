@@ -16,6 +16,7 @@ def compute_left_coefficients(X, M, K, T, D, w_t, alpha):
 
 def compute_RHS(X, T, X_list, T_list, Lbda_list, M, K, D, w_t, Q, g_t, alpha):
     """ Returns the RHS at every alpha of the grid (array of size N_parameters). """
+
     RHS = (X @ Q) * compute_integral(T[1:] * g_t, w_t[1:]) * np.ones_like(alpha)
 
     for X_k, T_k, Lbda_k in zip(X_list, T_list, Lbda_list):
@@ -27,6 +28,7 @@ def compute_RHS(X, T, X_list, T_list, Lbda_list, M, K, D, w_t, Q, g_t, alpha):
 
 
 def build_Lbda(X, T, X_list, T_list, Lbda_list, M, K, D, w_t, Q, g_t, parameter_grid):
+
     RHS = compute_RHS(X, T, X_list, T_list, Lbda_list, M, K, D, w_t, Q, g_t, parameter_grid)
     left = compute_left_coefficients(X, M, K, T, D, w_t, parameter_grid)
     return RHS / left

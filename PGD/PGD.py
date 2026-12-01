@@ -15,7 +15,7 @@ from PGD.solve_parameter import build_Lbda
 from PGD.solve_spatial import solve_spatial
 class PGD():
 
-    def __init__(self, spatial_grid, time_grid, parameter_grid):
+    def __init__(self, spatial_grid, h, elements, time_grid, parameter_grid):
 
 
         self.built = False
@@ -26,29 +26,25 @@ class PGD():
         self.Lbda_list = None
 
         self.spatial_grid = spatial_grid
+        self.h = h
+        self.elements = elements
         self.N = spatial_grid.shape[0] - 1
-
-        self.spatialMass = None
 
         self.time_grid = time_grid
         self.n_steps = time_grid.shape[0] - 1
-
-        self.timeWeights = None
+        self.timeWeights = build_integration_weights(self.time_grid)
 
         self.parameter_grid = parameter_grid
         self.N_parameters = parameter_grid.shape[0]
-
         self.parameterWeights = build_integration_weights(
             self.parameter_grid
         )
 
         self.timeDerivationMatrix = build_D(n_steps, dt)
-
-        _, self.h, self.elements = build_mesh(L, N)
-
         self.M, self.K = assemble_matrices(self.elements, self.h)
-
         self.F = assemble_load(N, q, c)
+
+        self.criteron_history = []
 
     def __alternate_direction(self, adi_conv_tol, adi_iter_max):
 
@@ -65,13 +61,12 @@ class PGD():
             Lbda_n = self.__solve_parameter(X_n, T_n)
             T_n = self.__solve_time(X_n, Lbda_n)
             X_n = self.__solve_spatial(T_n, Lbda_n)
-            X_n, normX = normalize_mass(X_n, self.spatialMass)
+            X_n, normX = normalize_mass(X_n, self.M)
             T_n, normT = normalize_weights(T_n, self.timeWeights)
 
             Lbda_n *= normX * normT
 
             conv_criterion = self.__check_convergence(Lbda_n - Lbda_old, Lbda_old)
-
             Lbda_old = Lbda_n.copy()
             p += 1
 
@@ -95,6 +90,7 @@ class PGD():
             self.Lbda_list.append(Lbda_n)
             
             conv_criterion = self.__check_convergence(Lbda_n, self.Lbda_list[1])
+            self.criteron_history.append(conv_criterion)
             n += 1
 
         ## Discard the initial first value from the PGD modes
@@ -111,10 +107,10 @@ class PGD():
         return solve_spatial(
             T_n, Lbda_n,
             self.X_list, self.T_list, self.Lbda_list,
-            self.spatialMass, self.spatialStiffness,
+            self.M, self.K,
             self.timeDerivationMatrix, self.timeWeights,
             self.parameter_grid, self.parameterWeights,
-            self.Q, self.g_t,
+            self.F, np.ones(n_steps, dtype = float),
         )
 
     def __solve_time(self, X_n, Lbda_n):
@@ -123,6 +119,7 @@ class PGD():
                             self.parameterWeights, self.F, np.ones(self.n_steps, dtype = float) )
 
     def __solve_parameter(self, X, T):
+
         return build_Lbda(X, T, self.X_list, self.T_list, self.Lbda_list, self.M, self.K, self.timeDerivationMatrix, self.timeWeights, 
                           self.F, np.ones(self.n_steps, dtype = float), self.parameter_grid)
     
@@ -139,3 +136,26 @@ class PGD():
             raise ValueError("Cannot compute relative convergence with a zero reference norm.")
 
         return norm_new / norm_old    
+
+    def __stack_modes(self):
+        """ Stack the modes: Xmat (k, N+1), Tmat (k, n_steps+1), Lmat (k, N_parameters). """
+        return np.stack(self.X_list), np.stack(self.T_list), np.stack(self.Lbda_list)
+
+    def reconstruct_one_value(self, space_index, time_index, parameter_index):
+        """ u(x_i, t_j, alpha_l) = sum_k X_k[i] T_k[j] Lbda_k[l].
+            The indices can be ints or arrays of ints (broadcast together). """
+        Xmat, Tmat, Lmat = self.__stack_modes()
+        return np.einsum('k...,k...,k...->...',
+                         Xmat[:, space_index], Tmat[:, time_index], Lmat[:, parameter_index])
+
+    def reconstruct_spacetime_trajectory(self, parameter_index):
+        """ Returns u[j, i] = u(x_i, t_j, alpha_l) of shape (n_steps + 1, N + 1),
+            the same layout as POD.approximate_timespace. """
+        Xmat, Tmat, Lmat = self.__stack_modes()
+        return (Tmat.T * Lmat[:, parameter_index]) @ Xmat
+
+    def reconstruct_full_solution(self):
+        """ Full tensor u[l, j, i] of shape (N_parameters, n_steps + 1, N + 1). """
+        Xmat, Tmat, Lmat = self.__stack_modes()
+        return np.einsum('kl,kj,ki->lji', Lmat, Tmat, Xmat, optimize=True)
+    

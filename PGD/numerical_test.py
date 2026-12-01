@@ -1,0 +1,58 @@
+import sys 
+import os 
+
+parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, parent_dir)
+
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.ticker import LogLocator
+
+from PGD import PGD
+
+from utils import *
+from config import  c, q, L, N, T, n_steps, dt, t
+from reference import mesh
+
+a = 0.8e-1
+b = 1.2e-1
+N_parameters = 900
+dmu = (b - a)/N_parameters
+
+alpha_test =  1.1e-1
+
+alpha_grid = parameter_grid.generate_paramer_grid(a, b, N_parameters)
+from reference import mesh 
+alpha_index = np.where(np.isclose(alpha_grid, alpha_test, atol = dmu))[0][0]
+
+x, h, elements = mesh.build_mesh(L, N)
+
+beamPGD = PGD.PGD(x, h, elements, t, alpha_grid)
+
+conv_tol = 1e-5
+max_modes = 20
+adi_conv_tol = 1e-4
+adi_iter_max = 10
+
+beamPGD.build_PGD(conv_tol, max_modes, adi_conv_tol, adi_iter_max)
+print(beamPGD.N_PGD)
+
+u_traj = beamPGD.reconstruct_spacetime_trajectory(alpha_index)
+
+plot_module.heat_map(x, t, u_traj, title="PGD result")
+
+u_ref = reference_sol.ref_sol(x, t, q, c, alpha_test, L, 50)
+
+plot_module.heat_map(x = x,t = t, u = u_ref)
+
+modes_index = np.arange(0, beamPGD.N_PGD) + 1
+plt.plot(modes_index, beamPGD.criteron_history)
+
+plt.yscale('log')
+plt.ylim(1e-3, 1)
+plt.xlim(0, 20)
+plt.xticks(np.arange(0, 21, 2))
+plt.grid(which='major', linestyle='-')
+plt.grid(which='minor', linestyle=':')
+plt.show()
+plt.close()

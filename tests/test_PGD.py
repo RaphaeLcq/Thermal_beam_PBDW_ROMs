@@ -13,6 +13,7 @@ from reference.numerical_integration import (
     build_integration_weights,
     compute_integral,
 )
+from reference.mesh import build_mesh
 
 
 @pytest.fixture
@@ -32,8 +33,9 @@ def parameter_grid():
 
 @pytest.fixture
 def pgd(spatial_grid, time_grid, parameter_grid):
+    _, h, elements = build_mesh(L, N)
     return PGD(
-        spatial_grid,
+        spatial_grid, h, elements,
         time_grid,
         parameter_grid,
     )

@@ -13,6 +13,7 @@ import pytest
 import scipy.linalg
 
 from POD import POD as pod_module
+from utils import parameter_grid
 
 rng = np.random.default_rng(1)
 
@@ -189,7 +190,7 @@ def pde():
     x, h, elements = mesh.build_mesh(L, N)
     M, K = assembly.assemble_matrices(elements, h)
     F = assembly.assemble_load(N, q, c)
-    grid = build_snapshots.generate_paramer_grid(*ALPHA_RANGE, N_TRAIN)
+    grid = parameter_grid.generate_paramer_grid(*ALPHA_RANGE, N_TRAIN)
     snaps = build_snapshots.generate_snapshots(grid, x, t, q, c)
     pod = pod_module.POD()
     pod.build_POD(snaps, tol=0)
@@ -254,5 +255,5 @@ def test_pod_at_training_parameter_is_at_least_as_good(pde):
         u_ref = reference_sol.ref_sol(pde["x"], t, q, c, alpha, L, 50)
         return rel_err(u_pod, u_ref)
 
-    train_alpha = build_snapshots.generate_paramer_grid(*ALPHA_RANGE, N_TRAIN)[3]
+    train_alpha = parameter_grid.generate_paramer_grid(*ALPHA_RANGE, N_TRAIN)[3]
     assert err_at(train_alpha) <= 10 * err_at(ALPHA_TEST) + 1e-12

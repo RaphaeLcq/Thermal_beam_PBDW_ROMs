@@ -47,7 +47,6 @@ def normalize_mass(f, M):
         raise ValueError("A null function was given to normalize")
 
     normalized_f = f.copy()
-
     norm = np.sqrt( f.T @ M @ f )
     normalized_f = f / norm
 
