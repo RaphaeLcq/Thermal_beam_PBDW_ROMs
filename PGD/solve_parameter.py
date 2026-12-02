@@ -5,7 +5,7 @@ parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, parent_dir)
 
 import numpy as np
-from reference.numerical_integration import compute_integral
+from utils.numerical_integration import compute_integral
 
 def compute_left_coefficients(X, M, K, T, D, w_t, alpha):
     """ This works only because T(0) = 0. alpha can be a float or an array. """

@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from PGD.solve_parameter import compute_left_coefficients, compute_RHS, build_Lbda
 from PGD.solve_time import build_D
-from reference.numerical_integration import build_integration_weights
+from utils.numerical_integration import build_integration_weights
 
 rng = np.random.default_rng(2)
 

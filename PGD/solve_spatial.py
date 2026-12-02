@@ -7,7 +7,7 @@ parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, parent_dir)
 
 import numpy as np
-from reference.numerical_integration import compute_integral
+from utils.numerical_integration import compute_integral
 
 
 def compute_left_matrix(M, K, T, D, w_t, Lbda, mu, w_mu):

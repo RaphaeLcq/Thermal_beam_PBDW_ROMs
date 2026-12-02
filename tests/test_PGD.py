@@ -9,7 +9,7 @@ PGD_module = importlib.import_module("PGD.PGD")
 from PGD.PGD import PGD  
 
 from config import L, N, T, dt, n_steps, q, c
-from reference.numerical_integration import (
+from utils.numerical_integration import (
     build_integration_weights,
     compute_integral,
 )

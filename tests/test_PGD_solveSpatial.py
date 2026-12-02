@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from PGD.solve_spatial import compute_left_matrix, compute_RHS, solve_spatial
 from PGD.solve_time import build_D
-from reference.numerical_integration import build_integration_weights
+from utils.numerical_integration import build_integration_weights
 
 rng = np.random.default_rng(3)
 

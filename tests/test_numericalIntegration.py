@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from reference.numerical_integration import (
+from utils.numerical_integration import (
     build_integration_weights,
     compute_integral,
     normalize_weights,

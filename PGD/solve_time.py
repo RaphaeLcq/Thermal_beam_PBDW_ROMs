@@ -6,7 +6,7 @@ sys.path.insert(0, parent_dir)
 
 import numpy as np
 from scipy.linalg import solve_triangular
-from reference.numerical_integration import compute_integral
+from utils.numerical_integration import compute_integral
 
 
 def build_D(n_steps, dt):

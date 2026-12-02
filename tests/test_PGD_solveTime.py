@@ -9,7 +9,7 @@ sys.path.insert(0, parent_dir)
 import numpy as np
 import pytest
 from PGD.solve_time import build_D, compute_left_coefficients, compute_RHS, implicit_euler
-from reference.numerical_integration import build_integration_weights
+from utils.numerical_integration import build_integration_weights
 
 rng = np.random.default_rng(0)
 
@@ -56,7 +56,7 @@ def scalar_problem(n_steps):
     g_t = np.ones(n_steps)
 
     a, b = compute_left_coefficients(X, M, K, Lbda, mu, w_mu)
-    from reference.numerical_integration import compute_integral
+    from utils.numerical_integration import compute_integral
     c = (X @ Q) * compute_integral(Lbda, w_mu)
 
     T = implicit_euler(X, Lbda, [], [], [], M, K, D, mu, w_mu, Q, g_t)
