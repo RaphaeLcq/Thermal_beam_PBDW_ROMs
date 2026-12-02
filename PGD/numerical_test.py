@@ -71,3 +71,5 @@ for i in range(3):
 plt.show()
 plt.close()
 
+from utils import errors
+
