@@ -4,14 +4,10 @@ from utils import numerical_integration
 
 def L2_err(res, ref, weights, relative=False):
 
-    err = numerical_integration.compute_integral(
-        (res - ref)**2, weights
-    )
+    err = numerical_integration.compute_integral((res - ref)**2, weights)
 
     if relative:
-        ref_norm = numerical_integration.compute_integral(
-            ref**2, weights
-        )
+        ref_norm = numerical_integration.compute_integral(ref**2, weights)
 
         if np.isclose(ref_norm, 0.0):
             raise ValueError("Relative error with null reference norm is not possible")
@@ -23,7 +19,7 @@ def L2_err(res, ref, weights, relative=False):
 
 def L2_mass_err(res, ref, mass, relative=False):
 
-    err = (res - ref)@ mass & (res - ref)
+    err = (res - ref) @ mass @ (res - ref)
 
     if relative:
         ref_norm = ref @ mass @ ref 
@@ -35,11 +31,11 @@ def L2_mass_err(res, ref, mass, relative=False):
 
     return np.sqrt(err)
 
-def spatiotemporal_L2_err(res, ref, weights_x, weights_t, relative=False):
+def spatiotemporal_L2_err(res, ref, mass, weights_t, relative=False):
 
     # Spatial L2 error at each time step
     err_t = np.array([
-        L2_err(res[i, :], ref[i, :], weights_x)
+        L2_mass_err(res[i, :], ref[i, :], mass)
         for i in range(len(weights_t))
     ])
 
@@ -48,7 +44,7 @@ def spatiotemporal_L2_err(res, ref, weights_x, weights_t, relative=False):
 
     if relative:
         ref_t = np.array([
-            L2_err(ref[i, :], np.zeros_like(ref[i, :]), weights_x)
+            L2_mass_err(ref[i, :], np.zeros_like(ref[i, :]), mass)
             for i in range(len(weights_t))
         ])
 

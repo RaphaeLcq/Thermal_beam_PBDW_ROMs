@@ -73,3 +73,7 @@ plt.close()
 
 from utils import errors
 
+global_err = errors.spatiotemporal_L2_err(u_traj, u_ref, beamPGD.M, beamPGD.timeWeights, relative = True)
+
+node_err = errors.grid_err(u_traj, u_ref, relative = True)
+plot_module.heat_map(x, t, node_err, title="Errors")
