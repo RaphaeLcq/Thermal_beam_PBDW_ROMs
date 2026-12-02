@@ -1,38 +1,52 @@
 import numpy as np
 from utils import numerical_integration
 
-def L2_err(res, ref, weights, relative = False):
-    """Returns the L2 error over a parameter
 
-    Args:
-        res (_type_): _description_
-        ref (_type_): _description_
-        weights (_type_): _description_
-        relative (bool, optional): _description_. Defaults to False.
+def L2_err(res, ref, weights, relative=False):
 
-    Raises:
-        Exception: _description_
+    err = numerical_integration.compute_integral(
+        (res - ref)**2, weights
+    )
 
-    Returns:
-        _type_: _description_
-    """
-    if relative :
-        if np.all(ref == 0):
-            raise Exception("Relative error with null reference value is not possible")
+    if relative:
+        ref_norm = numerical_integration.compute_integral(
+            ref**2, weights
+        )
 
-        return numerical_integration.compute_integral( np.power(res - ref,2), weights) / numerical_integration.compute_integral( ref**2, weights)
+        if np.isclose(ref_norm, 0.0):
+            raise ValueError("Relative error with null reference norm is not possible")
 
-    else: 
-        return numerical_integration.compute_integral( np.power(res - ref,2), weights)
+        return np.sqrt(err / ref_norm)
 
-def grid_err(res, ref, relative = False):
+    return np.sqrt(err)
 
 
-    if relative: 
-        if np.allclose(res, 0., 1e-12):
-            raise Exception("Relative error with null reference up to numerical precision is not possible")
+def L2_mass_err(res, ref, mass, relative=False):
 
-        return np.where(ref != 0, (res - ref)**2 / ref**2, 0.0)
-    else :
-        return (ref-ref)**2
-    
+    err = (res - ref)@ mass & (res - ref)
+
+    if relative:
+        ref_norm = ref @ mass @ ref 
+
+        if np.isclose(ref_norm, 0.0):
+            raise ValueError("Relative error with null reference norm is not possible")
+
+        return np.sqrt(err / ref_norm)
+
+    return np.sqrt(err)
+
+def grid_err(res, ref, relative=False):
+
+    err = (res - ref)**2
+
+    if relative:
+        if np.allclose(ref, 0., atol=1e-12):
+            raise ValueError("Relative error with null reference is not possible")
+
+        relative_err = np.zeros_like(ref, dtype=float)
+
+        np.divide(err, ref**2, out=relative_err, where=ref != 0)
+
+        return relative_err
+
+    return err
