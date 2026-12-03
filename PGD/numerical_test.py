@@ -1,6 +1,3 @@
-# %%
-
-
 import sys 
 import os 
 
@@ -39,7 +36,6 @@ adi_iter_max = 10
 beamPGD.build_PGD(conv_tol, max_modes, adi_conv_tol, adi_iter_max)
 
 u_traj = beamPGD.reconstruct_spacetime_trajectory(alpha_index)
-# %%
 plot_module.heat_map(x, t, u_traj, title="PGD result")
 
 u_ref = reference_sol.ref_sol(x, t, q, c, alpha_test, L, 50)

@@ -3,7 +3,7 @@ import os
 
 parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, parent_dir)
-
+import matplotlib.pyplot as plt
 import numpy as np
 from POD import build_snapshots
 
@@ -24,9 +24,6 @@ test_POD.plot_energy_histogram(relative = True)
 
 total_energy = np.cumsum(test_POD.singular_values**2)[-1]
 
-
-# test_POD.truncate_basis(5)
-
 relative_norm_tol = 1e-5 # Ratio tolerance between first singular value and last kept one.
 
 N_truncated = np.where(test_POD.singular_values/test_POD.singular_values[0] < relative_norm_tol)[0][0]
@@ -43,65 +40,28 @@ F = assembly.assemble_load(N, q, c)
 test_POD.set_reduced_matrices(M, K, F)
 
 alpha_test = 1.1e-1
-k = alpha_test * c
 uPOD_t = test_POD.approximate_timespace(parameter=alpha_test, n_steps = n_steps, dt = dt)
-
+#%%
 plot_module.heat_map(x = x,t = t, u = uPOD_t, title = "Space-time heatmap of the POD")
 
-u_ref = reference_sol.ref_sol(x, t, q, k, alpha_test, L, 50)
+u_ref = reference_sol.ref_sol(x, t, q, c, alpha_test, L, 50)
 
 plot_module.heat_map(x = x,t = t, u = u_ref)
 
+print(test_POD.basis.shape)
+firstModes = test_POD.basis[:, :3]
+print(firstModes.shape)
 
-import numpy as np
+fig, axs = plt.subplots(1,3, figsize = (16, 4) )
+for i in range(3):
+    axs[i].plot(x, firstModes[:,i])
+    axs[i].set_xlabel(r'$x$ [m]')
+    axs[i].set_ylabel(r'$\xi(x)$')
+plt.show()
+plt.close()
 
-import os
-import sys
+timeWeights = numerical_integration.build_integration_weights(t)
+global_err = errors.spatiotemporal_L2_err(uPOD_t, u_ref, M, timeWeights, relative = True)
 
-parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, parent_dir)
-
-import utils.reference_sol
-
-def generate_snapshots(parameter_grid, spatial_grid, temporal_grid, q, c):
-    """ Generate a set of snapshots for a given parameter grid.
-
-    Args:
-        parameter_grid(np.ndarray(N_parameters, float)): Grid of N parameters with values between a and b.        
-        spatial_grid (np.ndarray(N, float)): Spatial mesh of N elements
-        temporal_grid (np.ndarray(n_steps, float)): Temporal discretization with n_steps timesteps
-        q (float): Heat flux source
-        c (float) : _description
-    Returns:
-        S (np.ndarray( (N + 1, N_parameters * (n_steps + 1)) )): Snapshot matrix of the spatial PDE solution for each parameters and time
-    """
-
-    L = spatial_grid[-1]
-    N = spatial_grid.shape[0] - 1
-    n_steps = temporal_grid.shape[0] - 1
-
-    N_parameters = parameter_grid.shape[0]
-
-    S = np.zeros((N_parameters, n_steps + 1, N + 1))
-    for n_param, parameter  in enumerate(parameter_grid):
-        k = c * parameter
-        S[n_param, :, :] = utils.reference_sol.ref_sol(spatial_grid, temporal_grid, q, k, parameter, L)
-
-    S = S.reshape((-1, N + 1)).T
-
-    return S
-
-
-def generate_paramer_grid(a, b, N_parameters):
-    """
-    Generate a parameter grid between a and b.
-
-    Args:
-        a (float): Starting value
-        b (float): End value
-        N (int): Number of steps
-    Returns:
-        parameter_grid(np.ndarray(N_parameters, float)): Grid of N parameters with values between a and b.        
-    """
-
-    return np.linspace(a,b,N_parameters)
+node_err = errors.grid_err(uPOD_t, u_ref, mass = M, relative = True)
+plot_module.heat_map(x, t, node_err, title=f"Relative error of the PGD, where the relative spacetime error = {100*global_err:.3}%")
