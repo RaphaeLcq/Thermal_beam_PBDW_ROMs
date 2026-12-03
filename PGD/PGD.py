@@ -21,7 +21,9 @@ class PGD():
 
 
         self.built = False
+
         self.orthonormalized = False
+        self.R = None
 
         self.N_PGD = None
         self.X_list = None
@@ -191,7 +193,7 @@ class PGD():
 
     def orthonormalize(self):
 
-        if not PGD.built:
+        if not self.built:
             raise Exception(
                 "The orthonormalization of the PGD must be done "
                 "after spatial mode reconstructions"
@@ -201,6 +203,6 @@ class PGD():
 
         A = np.column_stack(self.X_list)
 
-        Q, R_qr = scipy.linalg.qr(L.T @ A, mode="economic")
+        Q, self.R = scipy.linalg.qr(L.T @ A, mode="economic")
 
         self.X_list = scipy.linalg.solve_triangular(L.T, Q, lower=False).T

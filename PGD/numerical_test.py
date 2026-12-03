@@ -75,3 +75,24 @@ global_err = errors.spatiotemporal_L2_err(u_traj, u_ref, beamPGD.M, beamPGD.time
 
 node_err = errors.grid_err(u_traj, u_ref, mass = beamPGD.M, relative = True)
 plot_module.heat_map(x, t, node_err, title=f"Relative error of the PGD, where the relative spacetime error = {100*global_err:.3}%")
+
+
+beamPGD.orthonormalize()
+
+fig, axs = plt.subplots(3, 3, figsize=(14, 9), constrained_layout=True)
+for i in range(3):
+    axs[i,0].plot(x, beamPGD.X_list[i])
+    axs[i,0].set_xlabel(r'$x$ [m]')
+    axs[i,0].set_ylabel(fr'$X_{1+i}$')
+    axs[i,1].plot(t, beamPGD.T_list[i])
+    axs[i,1].set_xlabel(r'$t$ [s]')
+    axs[i,1].set_ylabel(fr'$T_{1+i}$')
+    axs[i,2].plot(alpha_grid, beamPGD.Lbda_list[i])
+    axs[i,2].set_xlabel(r'$\alpha$')
+    axs[i,2].set_ylabel(fr'$\lambda_{1+i}$')
+plt.show()
+plt.close()
+global_err = errors.spatiotemporal_L2_err(u_traj, u_ref, beamPGD.M, beamPGD.timeWeights, relative = True)
+
+node_err = errors.grid_err(u_traj, u_ref, mass = beamPGD.M, relative = True)
+plot_module.heat_map(x, t, node_err, title=f"Relative error of the PGD, where the relative spacetime error = {100*global_err:.3}%")
