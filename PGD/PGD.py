@@ -5,6 +5,7 @@ parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, parent_dir)
 
 import numpy as np
+import scipy
 from utils.numerical_integration import build_integration_weights, compute_integral, normalize_weights, normalize_mass
 from reference.assembly import assemble_matrices, assemble_load
 from reference.mesh import build_mesh
@@ -20,6 +21,7 @@ class PGD():
 
 
         self.built = False
+        self.orthonormalized = False
 
         self.N_PGD = None
         self.X_list = None
@@ -46,6 +48,7 @@ class PGD():
         self.F = assemble_load(N, q, c)
 
         self.criteron_history = []
+
 
     def __alternate_direction(self, adi_conv_tol, adi_iter_max):
 
@@ -136,6 +139,7 @@ class PGD():
 
         return norm_new / norm_old    
 
+
     def __stack_modes(self):
         """ Stack the modes: Xmat (k, N+1), Tmat (k, n_steps+1), Lmat (k, N_parameters). """
         return np.stack(self.X_list), np.stack(self.T_list), np.stack(self.Lbda_list)
@@ -143,18 +147,60 @@ class PGD():
     def reconstruct_one_value(self, space_index, time_index, parameter_index):
         """ u(x_i, t_j, alpha_l) = sum_k X_k[i] T_k[j] Lbda_k[l].
             The indices can be ints or arrays of ints (broadcast together). """
+
         Xmat, Tmat, Lmat = self.__stack_modes()
-        return np.einsum('k...,k...,k...->...',
+
+        if not self.orthonormalized:
+            return np.einsum('k...,k...,k...->...',
                          Xmat[:, space_index], Tmat[:, time_index], Lmat[:, parameter_index])
+        alpha = np.einsum(
+            'ki,i...,i...->k...',
+            self.R,
+            Tmat[:, time_index],
+            Lmat[:, parameter_index]
+        )
+
+        return np.einsum('k...,k->...', Xmat[:, space_index], alpha)
 
     def reconstruct_spacetime_trajectory(self, parameter_index):
         """ Returns u[j, i] = u(x_i, t_j, alpha_l) of shape (n_steps + 1, N + 1),
             the same layout as POD.approximate_timespace. """
+
         Xmat, Tmat, Lmat = self.__stack_modes()
-        return (Tmat.T * Lmat[:, parameter_index]) @ Xmat
+
+        if not self.orthonormalized:
+            
+            return (Tmat.T * Lmat[:, parameter_index]) @ Xmat
+
+        alpha = self.R @ (Tmat * Lmat[:, parameter_index, None])
+
+        return alpha.T @ Xmat
 
     def reconstruct_full_solution(self):
         """ Full tensor u[l, j, i] of shape (N_parameters, n_steps + 1, N + 1). """
+
         Xmat, Tmat, Lmat = self.__stack_modes()
-        return np.einsum('kl,kj,ki->lji', Lmat, Tmat, Xmat, optimize=True)
-    
+        
+        if not self.orthonormalized:
+            
+            return np.einsum('kl,kj,ki->lji', Lmat, Tmat, Xmat, optimize=True)
+
+        alpha = np.einsum('ki,ij,il->kjl', self.R, Tmat, Lmat)
+
+        return np.einsum('kjl,ki->lji', alpha, Xmat, optimize=True)
+
+    def orthonormalize(self):
+
+        if not PGD.built:
+            raise Exception(
+                "The orthonormalization of the PGD must be done "
+                "after spatial mode reconstructions"
+            )
+
+        L = np.linalg.cholesky(self.M)
+
+        A = np.column_stack(self.X_list)
+
+        Q, R_qr = scipy.linalg.qr(L.T @ A, mode="economic")
+
+        self.X_list = scipy.linalg.solve_triangular(L.T, Q, lower=False).T
