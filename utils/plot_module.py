@@ -21,6 +21,7 @@ def heat_map(x, t, u, title = "Space-time heatmap of u"):
     ax.set_title(title)
     plt.tight_layout()
     plt.show()
+    plt.close()
     return None
 
 
@@ -61,3 +62,4 @@ def plot_space_variations(t_i, x, u):
     ax.grid(True)
     plt.tight_layout()
     plt.show()
+    plt.close()

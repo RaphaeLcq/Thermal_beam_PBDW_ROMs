@@ -1,4 +1,6 @@
 # %%
+
+
 import sys 
 import os 
 
@@ -16,7 +18,7 @@ from reference import mesh
 
 a = 0.8e-1
 b = 1.2e-1
-N_parameters = 50
+N_parameters = 11
 dmu = (b - a)/N_parameters
 
 alpha_test =  1.1e-1
@@ -75,5 +77,5 @@ from utils import errors
 
 global_err = errors.spatiotemporal_L2_err(u_traj, u_ref, beamPGD.M, beamPGD.timeWeights, relative = True)
 
-node_err = errors.grid_err(u_traj, u_ref, relative = True)
-plot_module.heat_map(x, t, node_err, title="Errors")
+node_err = errors.grid_err(u_traj, u_ref, mass = beamPGD.M, relative = True)
+plot_module.heat_map(x, t, node_err, title=f"Relative error of the PGD, where the relative spacetime error = {100*global_err:.3}%")

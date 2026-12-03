@@ -57,18 +57,18 @@ def spatiotemporal_L2_err(res, ref, mass, weights_t, relative=False):
 
     return err
 
-def grid_err(res, ref, relative=False):
+def grid_err(res, ref, mass, relative=False):
 
     err = (res - ref)**2
 
     if relative:
-        if np.allclose(ref, 0., atol=1e-12):
-            raise ValueError("Relative error with null reference is not possible")
+        err_t = np.array([
+            L2_mass_err(res[i, :], ref[i, :], mass)
+            for i in range(len(ref[0,:]))
+        ])
 
-        relative_err = np.zeros_like(ref, dtype=float)
-
-        np.divide(err, ref**2, out=relative_err, where=ref != 0)
-
+        relative_err = err/err_t
+        
         return relative_err
 
     return err
