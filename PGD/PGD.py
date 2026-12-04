@@ -16,10 +16,12 @@ from PGD.solve_spatial import solve_spatial
 
 class PGD():
 
-    def __init__(self, spatial_grid, h, elements, time_grid, parameter_grid):
+    def __init__(self, spatial_grid, h, elements, time_grid, parameter_grid, orthonormalize = False):
 
 
         self.built = False
+        self.orthonormalize = orthonormalize
+        self.R = None
 
         self.N_PGD = None
         self.X_list = None
@@ -63,7 +65,7 @@ class PGD():
             Lbda_n = self.__solve_parameter(X_n, T_n)
             Lbda_n, _ = normalize_weights(Lbda_n, self.parameterWeights)
             X_n = self.__solve_spatial(T_n, Lbda_n)
-            X_n, _ = normalize_mass(X_n, self.M)
+            X_n, _ = normalize_mass(X_n, self.M)            
 
             conv_criterion = self.__check_convergence(T_n - T_old, T_old)
             T_old = T_n.copy()
@@ -78,24 +80,30 @@ class PGD():
         n = 0
         conv_criterion = conv_tol + 1 
 
-        self.X_list, self.T_list, self.Lbda_list = [np.zeros(self.N + 1, dtype = float)], [np.zeros(self.n_steps + 1)], [np.zeros(self.N_parameters)]
-        self.T_list[0][0] = 0.0
+        self.X_list, self.T_list, self.Lbda_list = [], [], []
+
+        if self.orthonormalize:
+            self.R = np.empty((0, 0), dtype=float)
 
         while conv_criterion > conv_tol and n < max_modes :
 
             X_n, T_n, Lbda_n = self.__alternate_direction(adi_conv_tol, adi_iter_max)
+            if self.orthonormalize:
+
+                col = np.array([self.X_list[k] @ self.M @ X_n for k in range(n)])
+                X_n = X_n - col @ np.array(self.X_list)  
+                rho_n = np.sqrt(X_n @ self.M @ X_n)
+                X_n /= rho_n
+                self.R = np.block([self.R, col[:,None]],[np.zeros(n, dtype = float), np.array([1])])
+            
+
             self.X_list.append(X_n)
             self.T_list.append(T_n)
-            self.Lbda_list.append(Lbda_n)
+            self.Lbda_list.append(rho_n*Lbda_n)
             
-            conv_criterion = self.__check_convergence(T_n, self.T_list[1])
+            conv_criterion = self.__check_convergence(T_n, self.T_list[0])
             self.criteron_history.append(conv_criterion)
             n += 1
-
-        ## Discard the initial first value from the PGD modes
-        self.X_list = self.X_list[1:]
-        self.T_list = self.T_list[1:]
-        self.Lbda_list = self.Lbda_list[1:]
 
         self.built = True
         self.N_PGD = n
