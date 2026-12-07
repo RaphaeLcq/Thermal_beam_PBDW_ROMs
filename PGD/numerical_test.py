@@ -15,7 +15,7 @@ from reference import mesh
 
 a = 0.8e-1
 b = 1.2e-1
-N_parameters = 11
+N_parameters = 101
 dmu = (b - a)/N_parameters
 
 alpha_test =  1.1e-1
@@ -45,7 +45,7 @@ plot_module.heat_map(x = x,t = t, u = u_ref)
 modes_index = np.arange(0, beamPGD.N_PGD) + 1
 plt.plot(modes_index, beamPGD.criteron_history, marker = 'o')
 plt.yscale('log')
-plt.ylabel('Amplitude')
+plt.ylabel(r'Amplitude $\| X_i \odot T_i \odot \lambda_i\| / \| X_1 \odot T_1 \odot \lambda_1\|$')
 plt.ylim(1e-3, 1)
 plt.xlabel('Mode')
 plt.xlim(0, 20)
@@ -74,4 +74,4 @@ from utils import errors
 global_err = errors.spatiotemporal_L2_err(u_traj, u_ref, beamPGD.M, beamPGD.timeWeights, relative = True)
 
 node_err = errors.grid_err(u_traj, u_ref, mass = beamPGD.M, relative = True)
-plot_module.heat_map(x, t, node_err, title=f"Relative error of the PGD, where the relative spacetime error = {100*global_err:.3}%")
+plot_module.heat_map(x, t, node_err, title=f"Relative error of the PGD, where the relative spacetime error = {100*global_err:.3}%", cmap = "Reds")

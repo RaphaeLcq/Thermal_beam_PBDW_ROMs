@@ -41,7 +41,6 @@ test_POD.set_reduced_matrices(M, K, F)
 
 alpha_test = 1.1e-1
 uPOD_t = test_POD.approximate_timespace(parameter=alpha_test, n_steps = n_steps, dt = dt)
-#%%
 plot_module.heat_map(x = x,t = t, u = uPOD_t, title = "Space-time heatmap of the POD")
 
 u_ref = reference_sol.ref_sol(x, t, q, c, alpha_test, L, 50)
@@ -64,4 +63,4 @@ timeWeights = numerical_integration.build_integration_weights(t)
 global_err = errors.spatiotemporal_L2_err(uPOD_t, u_ref, M, timeWeights, relative = True)
 
 node_err = errors.grid_err(uPOD_t, u_ref, mass = M, relative = True)
-plot_module.heat_map(x, t, node_err, title=f"Relative error of the PGD, where the relative spacetime error = {100*global_err:.3}%")
+plot_module.heat_map(x, t, node_err, title=f"Relative error of the POD, where the relative spacetime error = {100*global_err:.3}%", cmap = "Reds")
