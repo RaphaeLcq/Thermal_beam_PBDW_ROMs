@@ -74,7 +74,7 @@ from utils import errors
 global_err = errors.spatiotemporal_L2_err(u_traj, u_ref, beamPGD.M, beamPGD.timeWeights, relative = True)
 
 node_err = errors.grid_err(u_traj, u_ref, mass = beamPGD.M, relative = True)
-plot_module.heat_map(x, t, node_err, title=f"Relative error of the PGD, where the relative spacetime error = {100*global_err:.3}%")
+plot_module.heat_map(x, t, node_err, title=f"Relative error of the PGD, where the relative spacetime error = {100*global_err:.3}%", cmap = "Reds")
 
 
 beamPGD.orthonormalize()
@@ -95,4 +95,4 @@ plt.close()
 global_err = errors.spatiotemporal_L2_err(u_traj, u_ref, beamPGD.M, beamPGD.timeWeights, relative = True)
 
 node_err = errors.grid_err(u_traj, u_ref, mass = beamPGD.M, relative = True)
-plot_module.heat_map(x, t, node_err, title=f"Relative error of the PGD, where the relative spacetime error = {100*global_err:.3}%")
+plot_module.heat_map(x, t, node_err, title=f"Relative error of the PGD, where the relative spacetime error = {100*global_err:.3}%", cmap = "Reds")
