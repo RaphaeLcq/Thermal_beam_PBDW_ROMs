@@ -32,14 +32,14 @@ F = assembly.assemble_load(N, q, c)
 test_POD.set_reduced_matrices(M, K, F)
 
 # ---------- PBDW offline ----------
-dirichlet_dofs = []                             # Dirichlet at x=L only; x=0 (Neumann) stays free
+dirichlet_dofs = []
 free = np.setdiff1d(np.arange(n_x), dirichlet_dofs)
 
 dense = lambda A: A.toarray() if hasattr(A, "toarray") else np.asarray(A)
 M_full, K_full = dense(M), dense(K)
 if M_full.shape[0] != n_x:
     raise ValueError("M and K should include the boundary nodes")
-A_U = K_full + M_full / L**2                  # H^1 seminorm, u(0)=0
+A_U = K_full + M_full / L**2                  # H^1 norm
 
 N_modes = min(5, N_truncated)   
 Z_N = test_POD.basis[free, :N_modes].T           # background space = POD modes
@@ -51,8 +51,7 @@ sensors = np.array([M_full @ np.exp(-0.5 * ((x - xc) / width) ** 2) for xc in ce
 sensors /= sensors.sum(axis=1, keepdims=True)
 
 pbdw = ImplicitPBDW(A_U, Z_N, sensors[:, free])
-chosen, Q, betas, app_err = pbdw.build(snapshots[free].T, M_max=15,
-                                       tol_stab=0.5, tol_app=1e-3)
+chosen, Q, betas, app_err = pbdw.build(M_max=15, tol_stab=0.5)
 
 # ---------- online ----------
 alpha_test = 1.1e-1
