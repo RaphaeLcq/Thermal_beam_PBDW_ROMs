@@ -1,3 +1,6 @@
+%load_ext autoreload
+%autoreload 2
+
 import sys
 import os
 
@@ -46,17 +49,19 @@ Z_N = test_POD.basis[free, :N_modes].T           # background space = POD modes
 
 # sensors: Gaussian local averages
 centers = x
-width = 0.05 * L
+width = 0.025 * L
 sensors = np.array([M_full @ np.exp(-0.5 * ((x - xc) / width) ** 2) for xc in centers])
 sensors /= sensors.sum(axis=1, keepdims=True)
 
 pbdw = ImplicitPBDW(A_U, Z_N, sensors[:, free])
-chosen, Q, betas, app_err = pbdw.build(M_max=15, tol_stab=0.5)
+chosen, Q, betas, app_err = pbdw.build(M_max=20, tol_stab=0.5)
 
 # ---------- online ----------
 alpha_test = 1.1e-1
 u_ref = reference_sol.ref_sol(x, t, q, c, alpha_test, L, 50)  
-u_biased  = u_ref + 1
+
+lbda = 1
+u_biased  = u_ref + np.sin(lbda*2*np.pi*x/L)
 uPOD_t = test_POD.approximate_timespace(parameter=alpha_test, n_steps=n_steps, dt=dt)
 
 
@@ -66,15 +71,28 @@ def space_first(u):
 
 U_ref = space_first(u_biased)
 Y = sensors[chosen] @ U_ref                      # noise-free measurements
-U_rec = np.zeros_like(U_ref, dtype=float)
+u_PBDW = np.zeros_like(U_ref, dtype=float)
+eta_t = np.zeros_like(U_ref, dtype=float)
+z_t = np.zeros_like(U_ref, dtype=float)
+sin_t = np.zeros_like(U_ref, dtype = float)
 for n in range(U_ref.shape[1]):
-    U_rec[free, n] = pbdw.reconstruct(Y[:, n], Q, chosen)
-u_PBDW = U_rec if u_ref.shape[0] == n_x else U_rec.T
+    z, eta = pbdw.reconstruct(Y[:, n], Q, chosen)
+    eta_t[free, n] = eta
+    z_t[free, n] = z
+    u_PBDW[free, n] = z + eta
+    sin_t[:, n] = np.sin(lbda*2*np.pi*x/L)
+sin_t = sin_t.T
+u_PBDW = u_PBDW.T
+eta_t = eta_t.T
+z_t = z_t.T
 
 # ---------- plots ----------
 plot_module.heat_map(x=x, t=t, u=u_ref, title="Reference")
 plot_module.heat_map(x=x, t=t, u=uPOD_t, title="POD reconstruction")
-plot_module.heat_map(x=x, t=t, u=u_biased, title="Biased")
+plot_module.heat_map(x=x, t=t, u=u_biased, title=r"Biased $u_b = u_\text{ref} + \sin($" + f"{lbda}" + r"$\cdot 2\pi x /L) $")
+plot_module.heat_map(x=x, t=t, u=z_t, title="PBDW best knowledge reconstruction")
+plot_module.heat_map(x=x, t=t, u=eta_t, title="PBDW bias")
+plot_module.heat_map(x=x, t=t, u=sin_t, title="True bias")
 plot_module.heat_map(x=x, t=t, u=u_PBDW, title="PBDW reconstruction")
 
 fig, axs = plt.subplots(1, 3, figsize=(16, 4), constrained_layout=True)
@@ -87,12 +105,12 @@ axs[2].set(ylabel=r"$x$ [m]", xlabel="selection order", title="Sensors", ylim=(0
 plt.show()
 plt.close()
 
-gaussian_sensor_view = 1/np.sqrt(2*np.pi*L**2) * np.exp( -(x- centers[chosen[7]])**2/(2*width**2) ) + 1
+gaussian_sensor_view = 1/np.sqrt(2*np.pi*L**2) * np.exp( -(x- centers[chosen[7]])**2/(2*width**2) )
 
-plt.plot(x, np.ones(len(x)))
-plt.scatter(centers[chosen], np.ones(len(chosen)), marker = 'o', color = 'red')
+plt.plot(x, np.zeros(len(x)))
+plt.scatter(centers[chosen], np.zeros(len(chosen)), marker = 'o', color = 'red')
 plt.plot(x, gaussian_sensor_view, linestyle = 'dashed', color = 'green', label = 'Gaussian sensitivity of the 7-th sensor')
-plt.plot([centers[chosen[7]],centers[chosen[7]]],[1, np.max(gaussian_sensor_view)])
+plt.plot([centers[chosen[7]],centers[chosen[7]]],[0, np.max(gaussian_sensor_view)])
 plt.legend()
 plt.xlabel('x [m]')
 plt.title('Position in the beam of the sensors')

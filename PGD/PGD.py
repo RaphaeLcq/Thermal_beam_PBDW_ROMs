@@ -206,3 +206,4 @@ class PGD():
         Q, self.R = scipy.linalg.qr(L.T @ A, mode="economic")
 
         self.X_list = scipy.linalg.solve_triangular(L.T, Q, lower=False).T
+        self.orthonormalized = True
