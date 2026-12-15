@@ -22,7 +22,7 @@ class ImplicitPBDW:
         while len(chosen) < M_max:
             i = self._argmax(target, chosen)
             chosen.append(i)
-            q = scipy.linalg.cho_solve((self.factor,True), self.sensors[i]) # q = M^-1 ell 
+            q = scipy.linalg.cho_solve(self.factor, self.sensors[i]) # q = M^-1 ell 
             Q = np.column_stack([Q, q])
 
             beta, target = self._solve_infsup(Q, chosen)
@@ -42,7 +42,7 @@ class ImplicitPBDW:
         L = self.sensors                                  # (n_sensors, n_dofs)
 
         # ||R l||_U^2 = l(R l) for every sensor of the dictionary
-        R = scipy.linalg.cho_solve((self.factor,True), L.T)      # (n_dofs, n_sensors)
+        R = scipy.linalg.cho_solve(self.factor, L.T)      # (n_dofs, n_sensors)
         norm2 = np.sum(L.T * R, axis=0)
 
         # ||R(l - l_i)||^2 = ||R l||^2 + ||R l_i||^2 - 2 l(R l_i)
@@ -136,11 +136,18 @@ class ExplicitPBDW():
 
         # Measurement dictionary: one linear functional per row
         self.sensors = np.asarray(sensors, dtype = float)  # (n_sensors, ndofs)
+        self.chosen = []
 
         # Riesz representers: Q[:, i] = H^{-1} @ sensors[i, :]
-        self.Q = scipy.linalg.cho_solve((self.factor,True), self.sensors.T)  # (ndofs, n_sensors)
+        self.Q = scipy.linalg.cho_solve((self.factor, True), self.sensors.T)  # (ndofs, n_sensors)
 
-        self.__computeRieszRepresenters()
+    def build(self, M_max, tol_stab):
+        chosen, betas = self.__stability_greedy(M_max, tol_stab)
+        if len(chosen) < len(self.Z) or betas[-1] < 1e-10:
+            raise RuntimeError("Stability stage failed: increase M_max")
+        chosen, errors = self.__approximation_greedy(chosen, M_max)
+        self.chosen = chosen
+        return chosen, betas, errors
 
 
     def __stability_greedy(self, M_max, tol):
@@ -158,7 +165,7 @@ class ExplicitPBDW():
             chosen.append(i)
 
             # Update the inf-sup constant and the least observable direction
-            beta, target = self._solve_infsup(self.Q, chosen)
+            beta, target = self._solve_infsup(chosen)
             history.append(beta)
 
             # Stop when the stability threshold or sensor budget is reached
@@ -264,3 +271,94 @@ class ExplicitPBDW():
 
         # Unobserved component: used as the next greedy target
         return beta, w - v
+
+    def observe(self, u_space):
+
+        return self.sensors[self.chosen] @ u_space
+
+    def reconstruct(self, time_index, y, xi=0):
+
+        if not self.chosen:
+            raise RuntimeError("Build the sensor selection before reconstruction.")
+
+        if xi < 0:
+            raise ValueError("xi must be non-negative.")
+
+        # Selected Riesz representers
+        Q = self.Q[:, self.chosen]  # (ndofs, M)
+
+        # Selected measurement functionals
+        S = self.sensors[self.chosen]  # (M, ndofs)
+
+        # Gram matrix of the selected Riesz representers
+        A = Q.T @ self.innerProduct @ Q  # (M, M)
+
+        # Stored PGD time and parameter factors
+        T = np.stack(self.PGD.T_list)       # (N, n_times)
+        Lbda = np.stack(self.PGD.Lbda_list) # (N, n_parameters)
+
+        # Coefficients in the orthonormalized PGD basis
+        pgd_coefficients = np.einsum(
+            "ki,ij,il->kjl",
+            self.PGD.R[:len(self.Z), :len(self.Z)],
+            T,
+            Lbda
+        )  # (N, n_times, n_parameters)
+
+        if not 0 <= time_index < T.shape[1]:
+            raise IndexError("Invalid time_index.")
+
+        y = np.asarray(y, dtype=float).reshape(-1)
+
+        if y.size != len(self.chosen):
+            raise ValueError("y must contain one measurement per selected sensor.")
+
+        M = len(self.chosen)
+
+        # Regularized system for the correction coefficients
+        system_matrix = A + M * xi * np.eye(M)
+
+        best_cost = np.inf
+        best_background = None
+        best_eta = None
+        best_mu_index = None
+
+        # Search over the stored parameter grid
+        for j in range(Lbda.shape[1]):
+
+            # PGD background for the current parameter
+            coeff = pgd_coefficients[:, time_index, j]
+            u_background = coeff @ self.Z
+
+            # Measurement residual
+            r = y - S @ u_background
+
+            # Regularized correction coefficients
+            b = scipy.linalg.solve(
+                system_matrix, r, assume_a="pos"
+            )
+
+            # Correction field
+            eta = Q @ b
+
+            # Evaluate the objective from formulation (3.31)
+            correction_norm_squared = b @ A @ b
+            measurement_residual = A @ b - r
+
+            cost = (
+                xi * correction_norm_squared
+                + np.linalg.norm(measurement_residual)**2 / M
+            )
+
+            # Select the parameter minimizing the objective
+            if cost < best_cost:
+
+                best_cost = cost
+                best_background = u_background.copy()
+                best_eta = eta.copy()
+                best_mu_index = j
+
+        if best_mu_index is None:
+            raise RuntimeError("Parameter identification failed.")
+
+        return best_background, best_eta, best_mu_index
