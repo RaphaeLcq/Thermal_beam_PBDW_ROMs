@@ -32,8 +32,7 @@ tests:
         .uv/uv pip install numpy scipy matplotlib pytest pytest-cov
       fi
   script:
-    - python -m pytest tests/ --junitxml=report.xml --cov=. --cov-report=term --cov-report=html
-  coverage: '/TOTAL.*\s(\d+%)/'
+    - python -m pytest tests/ --junitxml=report.xml --cov=PGD --cov=POD --cov=PBDW --cov=utils --cov-report=term-missing --cov-report=html --cov-report=xml:coverage.xml  coverage: '/TOTAL.*\s(\d+%)/'
   artifacts:
     when: always
     reports:
