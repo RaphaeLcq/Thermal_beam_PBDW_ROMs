@@ -147,7 +147,48 @@ def test_build_does_not_select_duplicate_sensors(pbdw):
     assert len(chosen) == len(set(chosen))
     assert len(chosen) <= pbdw.sensors.shape[0]
 
+def test_approximation_greedy_requires_initial_sensor(pbdw):
 
+    with pytest.raises(
+        ValueError,
+        match="chosen.*at least one initial sensor",
+    ):
+        pbdw._ExplicitPBDW__approximation_greedy(
+            chosen=[],
+            M_max=2,
+        )
+
+def test_approximation_greedy_stops_when_only_duplicates_remain(pgd):
+
+    sensors = np.array([
+        [1., 0., 0.],
+        [1., 0., 0.],
+        [1., 0., 0.],
+    ])
+
+    model = ExplicitPBDW(
+        PGD=pgd,
+        M_sensors=2,
+        sensors=sensors,
+    )
+
+    chosen, history = model._ExplicitPBDW__approximation_greedy(
+        chosen=[0],
+        M_max=3,
+    )
+
+    assert chosen == [0]
+    assert history == []
+
+def test_argmax_fails_when_no_sensor_sees_function(pbdw):
+
+    func = np.zeros(3)
+
+    with pytest.raises(
+        RuntimeError,
+        match="No remaining sensor sees this function",
+    ):
+        pbdw._argmax(func, [])
 # ============================================================
 # Measurements
 # ============================================================
@@ -294,4 +335,19 @@ def test_reconstruct_invalid_measurement_size_fails(pbdw):
         pbdw.reconstruct(
             time_index=0,
             y=np.array([1.]),
+        )
+
+def test_reconstruct_fails_when_parameter_identification_is_non_finite(pbdw):
+
+    pbdw.build(M_max=2, tol_stab=0.9)
+
+    y = np.full(2, np.nan)
+
+    with pytest.raises(
+        RuntimeError,
+        match="Parameter identification failed",
+    ):
+        pbdw.reconstruct(
+            time_index=0,
+            y=y,
         )

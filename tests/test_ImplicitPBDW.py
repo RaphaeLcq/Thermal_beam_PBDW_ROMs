@@ -81,19 +81,22 @@ def test_initialization(pbdw, pod):
 
 def test_riesz_representers(pbdw):
 
+    chosen, Q, _, _ = pbdw.build(
+        M_max=2,
+        tol_stab=0.9,
+    )
+
     expected = np.linalg.solve(
         pbdw.innerProduct,
-        pbdw.sensors.T,
+        pbdw.sensors[chosen].T,
     )
-
-    np.testing.assert_allclose(pbdw.factor[0] @ pbdw.factor[0].T,
-                               pbdw.innerProduct)
 
     np.testing.assert_allclose(
-        pbdw.Q if hasattr(pbdw, "Q") else expected,
-        expected,
+        pbdw.factor[0] @ pbdw.factor[0].T,
+        pbdw.innerProduct,
     )
 
+    np.testing.assert_allclose(Q, expected)
 
 # ============================================================
 # Sensor selection
@@ -152,6 +155,77 @@ def test_build_fails_when_stability_cannot_be_reached():
         model.build(M_max=1, tol_stab=0.9)
 
 
+
+def test_argmax_fails_when_no_sensor_sees_function(pbdw):
+
+    func = np.zeros(pbdw.sensors.shape[1])
+
+    with pytest.raises(
+        RuntimeError,
+        match="No remaining sensor sees this function",
+    ):
+        pbdw._argmax(func, [])
+
+def test_approximation_greedy_stops_when_only_duplicates_remain():
+
+    sensors = np.array([
+        [1., 0., 0.],
+        [1., 0., 0.],
+        [1., 0., 0.],
+    ])
+
+    model = ImplicitPBDW(
+        innerProduct=np.eye(3),
+        Z_N=np.array([
+            [1., 0., 0.],
+        ]),
+        sensors=sensors,
+    )
+
+    chosen = [0]
+    Q = np.array([[1.], [0.], [0.]])
+
+    chosen_new, Q_new, history = (
+        model._ImplicitPBDW__approximation_greedy(
+            Q,
+            chosen,
+            M_max=3,
+        )
+    )
+
+    assert chosen_new == [0]
+    np.testing.assert_allclose(Q_new, Q)
+    assert history == []
+
+def test_approximation_greedy_adds_independent_sensors():
+
+    sensors = np.eye(3)
+
+    model = ImplicitPBDW(
+        innerProduct=np.eye(3),
+        Z_N=np.array([
+            [1., 0., 0.],
+        ]),
+        sensors=sensors,
+    )
+
+    chosen = [0]
+    Q = np.array([[1.], [0.], [0.]])
+
+    chosen_new, Q_new, history = (
+        model._ImplicitPBDW__approximation_greedy(
+            Q,
+            chosen,
+            M_max=3,
+        )
+    )
+
+    assert chosen_new == [0, 1, 2]
+    assert Q_new.shape == (3, 3)
+    assert len(history) == 2
+
+    np.testing.assert_allclose(Q_new, np.eye(3))
+    np.testing.assert_allclose(history, [1., 1.])
 # ============================================================
 # Saddle-point reconstruction
 # ============================================================
