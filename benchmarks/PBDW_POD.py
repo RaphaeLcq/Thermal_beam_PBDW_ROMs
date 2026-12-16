@@ -24,8 +24,8 @@ snapshots = build_snapshots.generate_snapshots(alphas, x, t, q, c)   # (n_x, n_s
 test_POD = POD.POD()
 test_POD.build_POD(snapshots, tol=0)
 ratio = test_POD.singular_values / test_POD.singular_values[0]
-N_truncated = np.where(ratio < 1e-5)[0][0]
-test_POD.truncate_basis(N_truncated)
+N_modes = np.where(ratio < 1e-5)[0][0]
+test_POD.truncate_basis(N_modes)
 
 M, K = assembly.assemble_matrices(elements, h)
 F = assembly.assemble_load(N, q, c)
@@ -41,7 +41,6 @@ if M_full.shape[0] != n_x:
     raise ValueError("M and K should include the boundary nodes")
 A_U = K_full + M_full / L**2                  # H^1 norm
 
-N_modes = min(5, N_truncated)   
 Z_N = test_POD.basis[free, :N_modes].T           # background space = POD modes
 
 # sensors: Gaussian local averages
@@ -58,7 +57,7 @@ alpha_test = 1.1e-1
 u_ref = reference_sol.ref_sol(x, t, q, c, alpha_test, L, 50)  
 
 lbda = 2
-space_bias = 0*x + np.sin(lbda * 2*np.pi*x/L)
+space_bias = np.sin(lbda * 2*np.pi*x/L)
 time_bias = np.exp(-t/T)
 bias = np.array([space_bias*time_bias[j] for j in range(n_steps + 1)])
 u_biased = u_ref + bias
@@ -86,12 +85,11 @@ z_t = z_t.T
 
 # ---------- plots ----------
 plot_module.heat_map(x=x, t=t, u=u_ref, title="Reference")
-plot_module.heat_map(x=x, t=t, u=uPOD_t, title="POD reconstruction")
-plot_module.heat_map(x=x, t=t, u=u_biased, title=r"Biased $u_b = u_\text{ref} + \sin($" + f"{lbda}" + r"$\cdot 2\pi x /L) $")
-plot_module.heat_map(x=x, t=t, u=z_t, title="PBDW best knowledge reconstruction")
-plot_module.heat_map(x=x, t=t, u=eta_t, title="PBDW bias")
-plot_module.heat_map(x=x, t=t, u=bias, title="True bias")
-plot_module.heat_map(x=x, t=t, u=u_PBDW, title="PBDW reconstruction")
+plot_module.heat_map(x=x, t=t, u=u_biased, title=r"Biased reference = $u_\text{ref} + \eta = \sin({lbda}$"+r"$\cdot 2\pi\,x/L)e^{-t/T}$")
+plot_module.heat_map(x=x, t=t, u=z_t, title=r"POD background $z_{N,M}$")
+plot_module.heat_map(x=x, t=t, u=eta_t, title=r"ExplicitPBDW correction $\eta_{N,M}$")
+plot_module.heat_map(x=x, t=t, u=bias, title=rf"True bias $\eta = \sin({lbda}$"+r"$\cdot 2\pi\,x/L)e^{-t/T}$")
+plot_module.heat_map(x=x, t=t, u=u_PBDW, title=r"PBDW reconstruction $u_{N,M} = z_{N,M} + \eta_{N,M}$ with " + f"M = {pbdw.M_sensors} and N = {N_modes}")
 
 fig, axs = plt.subplots(1, 3, figsize=(16, 4), constrained_layout=True)
 axs[0].plot(np.arange(1, len(betas) + 1), betas, marker="o")

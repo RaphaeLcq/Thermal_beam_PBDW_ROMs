@@ -11,6 +11,7 @@ class ImplicitPBDW:
         self.factor = scipy.linalg.cho_factor(self.innerProduct)      # Cholesky factorization of the inner product
         self.Z = np.asarray(Z_N, dtype=float)              # Reduced basis
         self.sensors = np.asarray(sensors, dtype=float)    # (n_sensors, n_dofs)
+        self.M_sensors = 0
         self.G = self.Z @ (self.innerProduct@ self.Z.T)              # Gram matrix
 
     def __stability_greedy(self, M_max, tol):
@@ -70,6 +71,7 @@ class ImplicitPBDW:
         if len(chosen) < len(self.Z) or betas[-1] < 1e-10:
             raise RuntimeError("Stability stage failed: increase M_max")
         chosen, Q, errors = self.__approximation_greedy(Q, chosen, M_max)
+        self.M_sensors = M_max
         return chosen, Q, betas, errors
 
     def _argmax(self, func, chosen):
