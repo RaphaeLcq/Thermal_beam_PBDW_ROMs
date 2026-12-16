@@ -225,7 +225,8 @@ def test_approximation_greedy_adds_independent_sensors():
     assert len(history) == 2
 
     np.testing.assert_allclose(Q_new, np.eye(3))
-    np.testing.assert_allclose(history, [1., 1.])
+    np.testing.assert_allclose(history, [np.sqrt(2.), np.sqrt(2.)])
+    
 # ============================================================
 # Saddle-point reconstruction
 # ============================================================

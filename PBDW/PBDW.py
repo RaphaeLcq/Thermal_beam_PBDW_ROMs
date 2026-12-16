@@ -281,8 +281,11 @@ class ExplicitPBDW():
         if not self.chosen:
             raise RuntimeError("Build the sensor selection before reconstruction.")
 
-        if xi < 0:
-            raise ValueError("xi must be non-negative.")
+        if not np.isfinite(xi) or xi < 0:
+            raise ValueError("xi must be finite and non-negative.")
+
+        if not np.all(np.isfinite(y)):
+            raise ValueError("y must contain only finite values.")
 
         # Selected Riesz representers
         Q = self.Q[:, self.chosen]  # (ndofs, M)
@@ -316,7 +319,9 @@ class ExplicitPBDW():
 
         # One residual per column
         residuals = y[:, None] - SZ @ C      # (M, n_parameters)
-
+        if not np.all(np.isfinite(residuals)):
+            raise RuntimeError("Parameter identification failed.")
+        
         # One factorization, many right-hand sides
         B = scipy.linalg.solve(
             A + M * xi * np.eye(M), residuals, assume_a="pos"
@@ -325,7 +330,7 @@ class ExplicitPBDW():
         # r_j^T b_j for each parameter j
         costs = np.sum(residuals * B, axis=0)
 
-        if not np.any(np.isfinite(costs)):
+        if not np.all(np.isfinite(costs)):
             raise RuntimeError("Parameter identification failed.")
 
         j = int(np.nanargmin(costs))

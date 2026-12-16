@@ -341,11 +341,47 @@ def test_reconstruct_fails_when_parameter_identification_is_non_finite(pbdw):
 
     pbdw.build(M_max=2, tol_stab=0.9)
 
-    y = np.full(2, np.nan)
+    # Introduce a non-finite PGD parameter coefficient.
+    pbdw.PGD.Lbda_list[0][0] = np.nan
 
     with pytest.raises(
         RuntimeError,
         match="Parameter identification failed",
+    ):
+        pbdw.reconstruct(
+            time_index=0,
+            y=np.array([1., 2.]),
+        )
+
+def test_reconstruct_negative_regularization_fails(pbdw):
+
+    pbdw.build(M_max=2, tol_stab=0.9)
+
+    with pytest.raises(
+        ValueError,
+        match="xi must be finite and non-negative",
+    ):
+        pbdw.reconstruct(
+            time_index=0,
+            y=np.array([1., 2.]),
+            xi=-1.,
+        )
+        
+@pytest.mark.parametrize(
+    "y",
+    [
+        np.array([np.nan, 1.]),
+        np.array([np.inf, 1.]),
+        np.array([-np.inf, 1.]),
+    ],
+)
+def test_reconstruct_rejects_non_finite_measurements(pbdw, y):
+
+    pbdw.build(M_max=2, tol_stab=0.9)
+
+    with pytest.raises(
+        ValueError,
+        match="y must contain only finite values",
     ):
         pbdw.reconstruct(
             time_index=0,
