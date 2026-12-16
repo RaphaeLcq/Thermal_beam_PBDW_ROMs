@@ -1,7 +1,3 @@
 [run]
-source = .
 omit =
     */benchmarks/*
-    tests/*
-    .venv/*
-    .uv/*
