@@ -1,4 +1,3 @@
-
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
@@ -37,12 +36,12 @@ def mock_show(monkeypatch):
 # 1. Heat map
 # ============================================================
 
-def test_heat_map_returns_none(sample_data, mock_show):
+def test_heat_map_returns_figure(sample_data, mock_show):
     x, t, u = sample_data
 
-    result = heat_map(x, t, u)
+    fig = heat_map(x, t, u)
 
-    assert result is None
+    assert isinstance(fig, plt.Figure)
 
 
 def test_heat_map_calls_show(sample_data, mock_show):
@@ -56,41 +55,36 @@ def test_heat_map_calls_show(sample_data, mock_show):
 def test_heat_map_labels(sample_data, mock_show):
     x, t, u = sample_data
 
-    heat_map(x, t, u, title="Test heatmap")
+    fig = heat_map(x, t, u, title="Test heatmap")
 
-    ax = plt.gcf().axes[0]
+    ax = fig.axes[0]
 
     assert ax.get_xlabel() == "x"
     assert ax.get_ylabel() == "t"
     assert ax.get_title() == "Test heatmap"
 
-    plt.close("all")
 
-
-def test_heat_map_dimensions(sample_data, mock_show):
+def test_heat_map_data(sample_data, mock_show):
     x, t, u = sample_data
 
-    heat_map(x, t, u)
+    fig = heat_map(x, t, u)
 
-    ax = plt.gcf().axes[0]
+    mesh = fig.axes[0].collections[0]
 
-    mesh = ax.collections[0]
-
-    assert mesh.get_array().size == u.size
-
-    plt.close("all")
+    # ravel: the array is 1D or 2D depending on the Matplotlib version
+    np.testing.assert_allclose(np.ravel(mesh.get_array()), u.ravel())
 
 
 # ============================================================
 # 2. Temporal evolution at a spatial DOF
 # ============================================================
 
-def test_probe_time_returns_none(sample_data, mock_show):
+def test_probe_time_returns_figure(sample_data, mock_show):
     x, t, u = sample_data
 
-    result = probe_time(5, t, u)
+    fig = probe_time(5, t, u)
 
-    assert result is None
+    assert isinstance(fig, plt.Figure)
 
 
 def test_probe_time_calls_show(sample_data, mock_show):
@@ -106,16 +100,12 @@ def test_probe_time_data(sample_data, mock_show):
 
     x_i = 5
 
-    probe_time(x_i, t, u)
+    fig = probe_time(x_i, t, u)
 
-    ax = plt.gcf().axes[0]
+    line = fig.axes[0].lines[0]
 
-    line = ax.lines[0]
-
-    assert np.allclose(line.get_xdata(), t)
-    assert np.allclose(line.get_ydata(), u[:, x_i])
-
-    plt.close("all")
+    np.testing.assert_allclose(line.get_xdata(), t)
+    np.testing.assert_allclose(line.get_ydata(), u[:, x_i])
 
 
 def test_probe_time_labels(sample_data, mock_show):
@@ -123,27 +113,25 @@ def test_probe_time_labels(sample_data, mock_show):
 
     x_i = 5
 
-    probe_time(x_i, t, u)
+    fig = probe_time(x_i, t, u)
 
-    ax = plt.gcf().axes[0]
+    ax = fig.axes[0]
 
     assert ax.get_xlabel() == "t"
     assert ax.get_ylabel() == f"u(t) at x_{x_i}"
     assert ax.get_title() == f"Time evolution of u at spatial DOF {x_i}"
-
-    plt.close("all")
 
 
 # ============================================================
 # 3. Spatial profile at a given time step
 # ============================================================
 
-def test_plot_space_variations_returns_none(sample_data, mock_show):
+def test_plot_space_variations_returns_figure(sample_data, mock_show):
     x, t, u = sample_data
 
-    result = plot_space_variations(5, x, u)
+    fig = plot_space_variations(5, x, u)
 
-    assert result is None
+    assert isinstance(fig, plt.Figure)
 
 
 def test_plot_space_variations_calls_show(sample_data, mock_show):
@@ -159,16 +147,12 @@ def test_plot_space_variations_data(sample_data, mock_show):
 
     t_i = 5
 
-    plot_space_variations(t_i, x, u)
+    fig = plot_space_variations(t_i, x, u)
 
-    ax = plt.gcf().axes[0]
+    line = fig.axes[0].lines[0]
 
-    line = ax.lines[0]
-
-    assert np.allclose(line.get_xdata(), x)
-    assert np.allclose(line.get_ydata(), u[t_i, :])
-
-    plt.close("all")
+    np.testing.assert_allclose(line.get_xdata(), x)
+    np.testing.assert_allclose(line.get_ydata(), u[t_i, :])
 
 
 def test_plot_space_variations_labels(sample_data, mock_show):
@@ -176,12 +160,10 @@ def test_plot_space_variations_labels(sample_data, mock_show):
 
     t_i = 5
 
-    plot_space_variations(t_i, x, u)
+    fig = plot_space_variations(t_i, x, u)
 
-    ax = plt.gcf().axes[0]
+    ax = fig.axes[0]
 
     assert ax.get_xlabel() == "x"
     assert ax.get_ylabel() == f"u(x) at step {t_i}"
     assert ax.get_title() == f"Spatial profile of u at time step {t_i}"
-
-    plt.close("all")

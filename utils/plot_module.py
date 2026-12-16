@@ -21,8 +21,8 @@ def heat_map(x, t, u, title = "Space-time heatmap of u", cmap = "turbo"):
     ax.set_title(title)
     plt.tight_layout()
     plt.show()
-    plt.close()
-    return None
+    plt.close(fig)
+    return fig
 
 
 def probe_time(x_i, t, u):
@@ -43,7 +43,8 @@ def probe_time(x_i, t, u):
     ax.grid(True)
     plt.tight_layout()
     plt.show()
-    return None
+    plt.close(fig)
+    return fig
 
 
 def plot_space_variations(t_i, x, u):
@@ -62,4 +63,5 @@ def plot_space_variations(t_i, x, u):
     ax.grid(True)
     plt.tight_layout()
     plt.show()
-    plt.close()
+    plt.close(fig)
+    return fig
