@@ -294,71 +294,44 @@ class ExplicitPBDW():
         A = Q.T @ self.innerProduct @ Q  # (M, M)
 
         # Stored PGD time and parameter factors
-        T = np.stack(self.PGD.T_list)       # (N, n_times)
-        Lbda = np.stack(self.PGD.Lbda_list) # (N, n_parameters)
-
-        # Coefficients in the orthonormalized PGD basis
-        pgd_coefficients = np.einsum(
-            "ki,ij,il->kjl",
-            self.PGD.R[:len(self.Z), :len(self.Z)],
-            T,
-            Lbda
-        )  # (N, n_times, n_parameters)
+        T = np.stack(self.PGD.T_list)        # (N, n_times)
+        Lbda = np.stack(self.PGD.Lbda_list)  # (N, n_parameters)
+        Z = np.asarray(self.Z)               # (N, ndofs)
+        N = len(Z)
 
         if not 0 <= time_index < T.shape[1]:
             raise IndexError("Invalid time_index.")
 
         y = np.asarray(y, dtype=float).reshape(-1)
-
-        if y.size != len(self.chosen):
+        M = len(self.chosen)
+        if y.size != M:
             raise ValueError("y must contain one measurement per selected sensor.")
 
-        M = len(self.chosen)
+        # PGD coefficients at this time only, for all parameters
+        F = T[:, time_index, None] * Lbda    # (N, n_parameters)
+        C = self.PGD.R[:N, :N] @ F           # (N, n_parameters)
 
-        # Regularized system for the correction coefficients
-        system_matrix = A + M * xi * np.eye(M)
+        # Sensor readings of the basis functions
+        SZ = S @ Z.T                         # (M, N)
 
-        best_cost = np.inf
-        best_background = None
-        best_eta = None
-        best_mu_index = None
+        # One residual per column
+        residuals = y[:, None] - SZ @ C      # (M, n_parameters)
 
-        # Search over the stored parameter grid
-        for j in range(Lbda.shape[1]):
+        # One factorization, many right-hand sides
+        B = scipy.linalg.solve(
+            A + M * xi * np.eye(M), residuals, assume_a="pos"
+        )                                    # (M, n_parameters)
 
-            # PGD background for the current parameter
-            coeff = pgd_coefficients[:, time_index, j]
-            u_background = coeff @ self.Z
+        # r_j^T b_j for each parameter j
+        costs = np.sum(residuals * B, axis=0)
 
-            # Measurement residual
-            r = y - S @ u_background
-
-            # Regularized correction coefficients
-            b = scipy.linalg.solve(
-                system_matrix, r, assume_a="pos"
-            )
-
-            # Correction field
-            eta = Q @ b
-
-            # Evaluate the objective from formulation (3.31)
-            correction_norm_squared = b @ A @ b
-            measurement_residual = A @ b - r
-
-            cost = (
-                xi * correction_norm_squared
-                + np.linalg.norm(measurement_residual)**2 / M
-            )
-
-            # Select the parameter minimizing the objective
-            if cost < best_cost:
-
-                best_cost = cost
-                best_background = u_background.copy()
-                best_eta = eta.copy()
-                best_mu_index = j
-
-        if best_mu_index is None:
+        if not np.any(np.isfinite(costs)):
             raise RuntimeError("Parameter identification failed.")
 
-        return best_background, best_eta, best_mu_index
+        j = int(np.nanargmin(costs))
+
+        # Build the full fields only for the best parameter
+        u_background = C[:, j] @ Z
+        eta = Q @ B[:, j]
+
+        return u_background, eta, j

@@ -82,8 +82,9 @@ uPGD_t = beamPGD.reconstruct_spacetime_trajectory(alpha_index)
 u_ref = reference_sol.ref_sol(x, t, q, c, alphas[alpha_index], L, 50)
 
 lbda = 2
-space_bias = 1 + 0*np.sin(lbda * 2 * np.pi * x * L) * 0.01
-bias = np.array([space_bias for j in range(n_steps + 1)])
+space_bias = 0*x + np.sin(lbda * 2*np.pi*x/L)
+time_bias = np.exp(-t/T)
+bias = np.array([space_bias*time_bias[j] for j in range(n_steps + 1)])
 u_biased = u_ref + bias
 # u_biased = u_ref 
 # u_biased = uPGD_t 
@@ -120,11 +121,11 @@ u_PBDW = u_PBDW.T
 # ---------- plots ----------
 
 plot_module.heat_map(x=x, t=t, u=u_ref, title="Reference")
-plot_module.heat_map(x=x, t=t, u=u_biased, title="Biased reference")
-plot_module.heat_map(x=x, t=t, u=z_t, title="PGD background")
-plot_module.heat_map(x=x, t=t, u=eta_t, title="ExplicitPBDW correction")
-plot_module.heat_map(x=x, t=t, u=bias, title="True bias")
-plot_module.heat_map(x=x, t=t, u=u_PBDW, title="ExplicitPBDW reconstruction")
+plot_module.heat_map(x=x, t=t, u=u_biased, title=r"Biased reference = $u_\text{ref} + \eta = \sin({lbda}$"+r"$\cdot 2\pi\,x/L)e^{-t/T}$")
+plot_module.heat_map(x=x, t=t, u=z_t, title=r"PGD background $z_{N,M}$")
+plot_module.heat_map(x=x, t=t, u=eta_t, title=r"ExplicitPBDW correction $\eta_{N,M}$")
+plot_module.heat_map(x=x, t=t, u=bias, title=rf"True bias $\eta = \sin({lbda}$"+r"$\cdot 2\pi\,x/L)e^{-t/T}$")
+plot_module.heat_map(x=x, t=t, u=u_PBDW, title=r"ExplicitPBDW reconstruction $u_{N,M} = z_{N,M} + \eta_{N,M}$ with " + f"M = {pbdw.M_sensors} and N = {beamPGD.N_PGD}")
 
 
 plt.figure()
@@ -186,25 +187,3 @@ for name, u in [("PGD", uPGD_t), ("PBDW", u_PBDW)]:
         x, t, node_err, cmap="Reds",
         title=f"Relative error of the {name}, spacetime error = {100*global_err:.3}%")
 
-
-# PGD approximation error
-E = space_first(u_ref) - space_first(uPGD_t)
-
-# Orthogonality of the actual PGD error to the PGD spatial basis
-orthogonality_error = pbdw.Z @ pbdw.innerProduct @ E
-
-print(
-    "Relative PGD-error orthogonality:",
-    np.linalg.norm(orthogonality_error)
-    / np.linalg.norm(E)
-)
-
-# Dimensions and rank of the current orthogonality constraint
-Q = pbdw.Q[:, chosen]
-B = Q.T @ pbdw.innerProduct @ pbdw.Z.T
-
-print("Number of PGD modes:", pbdw.Z.shape[0])
-print("Number of selected sensors:", len(chosen))
-print("Rank of B.T:", np.linalg.matrix_rank(B.T))
-print("Dimension of admissible correction space:",
-      len(chosen) - np.linalg.matrix_rank(B.T))

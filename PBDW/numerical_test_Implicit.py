@@ -60,8 +60,11 @@ chosen, Q, betas, app_err = pbdw.build(M_max=20, tol_stab=0.5)
 alpha_test = 1.1e-1
 u_ref = reference_sol.ref_sol(x, t, q, c, alpha_test, L, 50)  
 
-lbda = 1
-u_biased  = u_ref + np.sin(lbda*2*np.pi*x/L)
+lbda = 2
+space_bias = 0*x + np.sin(lbda * 2*np.pi*x/L)
+time_bias = np.exp(-t/T)
+bias = np.array([space_bias*time_bias[j] for j in range(n_steps + 1)])
+u_biased = u_ref + bias
 uPOD_t = test_POD.approximate_timespace(parameter=alpha_test, n_steps=n_steps, dt=dt)
 
 
@@ -80,8 +83,6 @@ for n in range(U_ref.shape[1]):
     eta_t[free, n] = eta
     z_t[free, n] = z
     u_PBDW[free, n] = z + eta
-    sin_t[:, n] = np.sin(lbda*2*np.pi*x/L)
-sin_t = sin_t.T
 u_PBDW = u_PBDW.T
 eta_t = eta_t.T
 z_t = z_t.T
@@ -92,7 +93,7 @@ plot_module.heat_map(x=x, t=t, u=uPOD_t, title="POD reconstruction")
 plot_module.heat_map(x=x, t=t, u=u_biased, title=r"Biased $u_b = u_\text{ref} + \sin($" + f"{lbda}" + r"$\cdot 2\pi x /L) $")
 plot_module.heat_map(x=x, t=t, u=z_t, title="PBDW best knowledge reconstruction")
 plot_module.heat_map(x=x, t=t, u=eta_t, title="PBDW bias")
-plot_module.heat_map(x=x, t=t, u=sin_t, title="True bias")
+plot_module.heat_map(x=x, t=t, u=bias, title="True bias")
 plot_module.heat_map(x=x, t=t, u=u_PBDW, title="PBDW reconstruction")
 
 fig, axs = plt.subplots(1, 3, figsize=(16, 4), constrained_layout=True)
@@ -109,7 +110,7 @@ gaussian_sensor_view = 1/np.sqrt(2*np.pi*L**2) * np.exp( -(x- centers[chosen[7]]
 
 plt.plot(x, np.zeros(len(x)))
 plt.scatter(centers[chosen], np.zeros(len(chosen)), marker = 'o', color = 'red')
-plt.plot(x, gaussian_sensor_view, linestyle = 'dashed', color = 'green', label = 'Gaussian sensitivity of the 7-th sensor')
+plt.plot(x, gaussian_sensor_view, linestyle = 'dashed', color = 'green', label = 'Gaussian sensitivity of the 8-th sensor')
 plt.plot([centers[chosen[7]],centers[chosen[7]]],[0, np.max(gaussian_sensor_view)])
 plt.legend()
 plt.xlabel('x [m]')
