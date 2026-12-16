@@ -1,4 +1,9 @@
 # AI Generated 
+import os
+import sys
+
+parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, parent_dir)
 
 import numpy as np
 import pytest
@@ -6,7 +11,8 @@ import importlib
 
 PGD_module = importlib.import_module("PGD.PGD")
 
-from PGD.PGD import PGD  
+from PGD.PGD import PGD
+
 
 from config import L, N, T, dt, n_steps, q, c
 from utils.numerical_integration import (

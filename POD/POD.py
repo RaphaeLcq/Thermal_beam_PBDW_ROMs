@@ -51,7 +51,7 @@ class POD:
         self.built = True
         
 
-    def truncate_basis(self, N):
+    def truncate_basis(self, N, M = None, K = None, F = None):
         """ Truncate the POD basis to a given number of modes N. It is expected 1 <= N <= N_POD.
         The reduced matrices are invalidated: set_reduced_matrices must be called again.
 
@@ -74,10 +74,15 @@ class POD:
         self.N_POD = N
         self.singular_values = self.singular_values[:N]
 
-        # The reduced matrices were projected on the old basis, they are now stale
-        self.reduced_K = None
-        self.reduced_M = None
-        self.reduced_F = None
+        if M is None and K is None and F is None:
+                
+            # The reduced matrices were projected on the old basis, they are now stale
+            self.reduced_K = None
+            self.reduced_M = None
+            self.reduced_F = None
+
+        else:
+            self.set_reduced_matrices(M, K, F)
 
 
     def reconstruct_full_vector(self, reduced_vector):

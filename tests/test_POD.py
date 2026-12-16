@@ -155,13 +155,19 @@ def test_full_basis_reproduces_full_order_model():
     assert np.allclose(u_pod, u_fom, atol=1e-9)
 
 
-@pytest.mark.xfail(reason="truncate_basis does not invalidate the reduced matrices")
 def test_truncate_after_reduced_matrices_is_consistent():
+
     pod = pod_module.POD()
     pod.build_POD(rng.standard_normal((10, 30)), tol=0)
     pod.set_reduced_matrices(random_spd(10), random_spd(10), rng.standard_normal(10))
     pod.truncate_basis(4)
-    assert pod.reduced_K is None or pod.reduced_K.shape == (4, 4)
+    assert pod.reduced_K is None and pod.reduced_F is None and pod.reduced_M is None
+    
+    pod = pod_module.POD()
+    pod.build_POD(rng.standard_normal((10, 30)), tol=0)
+    pod.set_reduced_matrices(random_spd(10), random_spd(10), rng.standard_normal(10))
+    pod.truncate_basis(4, random_spd(10), random_spd(10), rng.standard_normal(10))
+    assert pod.reduced_K.shape == (4,4) and pod.reduced_M.shape == (4,4) and pod.reduced_F.shape == (4,)
 
 
 @pytest.mark.parametrize("relative", [True, False])
