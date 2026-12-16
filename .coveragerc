@@ -1,7 +1,7 @@
 [run]
 source = .
 omit =
-    */numerical_test*.py
+    */benchmarks/*
     tests/*
     .venv/*
     .uv/*
