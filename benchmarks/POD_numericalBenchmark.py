@@ -47,9 +47,7 @@ u_ref = reference_sol.ref_sol(x, t, q, c, alpha_test, L, 50)
 
 plot_module.heat_map(x = x,t = t, u = u_ref)
 
-print(test_POD.basis.shape)
 firstModes = test_POD.basis[:, :3]
-print(firstModes.shape)
 
 fig, axs = plt.subplots(1,3, figsize = (16, 4) )
 for i in range(3):
