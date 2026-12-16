@@ -23,7 +23,7 @@ tests:
   before_script:
     # install uv inside the project folder (no sudo, no shell profile changes)
     - curl -LsSf https://astral.sh/uv/install.sh | env UV_UNMANAGED_INSTALL="$CI_PROJECT_DIR/.uv" sh
-    - .uv/uv venv --clear --python 3.13.3 .venv
+    - .uv/uv venv --clear --python 3.13.5 .venv
     - . .venv/bin/activate
     - |
       if [ -f requirements.txt ]; then
@@ -32,7 +32,7 @@ tests:
         .uv/uv pip install numpy scipy matplotlib pytest pytest-cov
       fi
   script:
-    - python -m pytest tests/ --junitxml=report.xml --cov=. --cov-report=term --cov-report=xml
+    - python -m pytest tests/ --junitxml=report.xml --cov=. --cov-report=term --cov-report=html
   coverage: '/TOTAL.*\s(\d+%)/'
   artifacts:
     when: always
