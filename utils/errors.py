@@ -3,6 +3,20 @@ from utils import numerical_integration
 
 
 def L2_err(res, ref, weights, relative=False):
+    """ Compute the L2 error with given quadrature weights
+
+    Args:
+        res (np.ndarray(N,)): Numerical result
+        ref (np.ndarray(N,)): Reference 
+        weights (np.ndarray(N,)): Quadrature weights
+        relative (bool, optional): Whether the L2 error is relative (True) or absolute (False). Defaults to False.
+
+    Raises:
+        ValueError: Trying to compute the relative error of a null reference.
+
+    Returns:
+        err (float) : L2 error with given quadrature weights 
+    """
 
     err = numerical_integration.compute_integral((res - ref)**2, weights)
 
@@ -18,6 +32,20 @@ def L2_err(res, ref, weights, relative=False):
 
 
 def L2_mass_err(res, ref, mass, relative=False):
+    """ Compute the L2 error with the inner product given by the mass matrix.
+
+    Args:
+        res (np.ndarray(N,)): Numerical result
+        ref (np.ndarray(N,)): Reference 
+        mass (np.ndarray(N,N)): Mass matrix
+        relative (bool, optional): Whether the L2 error is relative (True) or absolute (False). Defaults to False.
+
+    Raises:
+        ValueError: Trying to compute the relative error of a null reference.
+
+    Returns:
+        err (float) : L2 error with given quadrature weights 
+    """
 
     err = (res - ref) @ mass @ (res - ref)
 
@@ -32,6 +60,21 @@ def L2_mass_err(res, ref, mass, relative=False):
     return np.sqrt(err)
 
 def spatiotemporal_L2_err(res, ref, mass, weights_t, relative=False):
+    """ Compute the L2 error in space and time of a trajectory 
+
+    Args:
+        res (np.ndarray(N_t, N)): Numerical result
+        ref (np.ndarray(N_t, N)): Reference 
+        mass (np.ndarray(N,N)): Mass matrix
+        weights_t (np.ndarray(N_t,)): _description_
+        relative (bool, optional): Whether the L2 error is relative (True) or absolute (False). Defaults to False.
+
+    Raises:
+        ValueError: Trying to compute the relative error of a null reference.
+
+    Returns:
+        err (float) : L2 error in spacetime 
+    """
 
     # Spatial L2 error at each time step
     err_t = np.array([
@@ -58,6 +101,18 @@ def spatiotemporal_L2_err(res, ref, mass, weights_t, relative=False):
     return err
 
 def grid_err(res, ref, mass, relative=False):
+    """_summary_
+
+    Args:
+        res (np.ndarray(N_t, N)): Numerical result
+        ref (np.ndarray(N_t, N)): Reference 
+        mass (np.ndarray(N,N)): Mass matrix
+        relative (bool, optional): Whether the L2 error is relative (True) or absolute (False). Defaults to False.
+                                    Here the ratio is made with respect to the space error 
+
+    Returns:
+        err (np.ndarray(N_t, N)): Pointwise error in each element and timestep.
+    """
 
     err = (res - ref)**2
 
