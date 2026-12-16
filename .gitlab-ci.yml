@@ -1,7 +1,7 @@
+
 stages:
   - test
 
-# Avoid duplicate pipelines when a branch has an open merge request
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
@@ -12,16 +12,17 @@ workflow:
 
 tests:
   stage: test
-  # tags: [my-runner-tag]   # uncomment if your runner only takes tagged jobs
+
   variables:
     MPLBACKEND: Agg
     UV_CACHE_DIR: "$CI_PROJECT_DIR/.cache/uv"
+
   cache:
     key: uv
     paths:
       - .cache/uv
+
   before_script:
-    # install uv inside the project folder (no sudo, no shell profile changes)
     - curl -LsSf https://astral.sh/uv/install.sh | env UV_UNMANAGED_INSTALL="$CI_PROJECT_DIR/.uv" sh
     - .uv/uv venv --clear --python 3.13.5 .venv
     - . .venv/bin/activate
@@ -31,8 +32,12 @@ tests:
       else
         .uv/uv pip install numpy scipy matplotlib pytest pytest-cov
       fi
+
   script:
-    - python -m pytest tests/ --junitxml=report.xml --cov=PGD --cov=POD --cov=PBDW --cov=utils --cov-report=term-missing --cov-report=html --cov-report=xml:coverage.xml  coverage: '/TOTAL.*\s(\d+%)/'
+    - python -m pytest tests/ --junitxml=report.xml --cov=PGD --cov=POD --cov=PBDW --cov=utils --cov-report=term-missing --cov-report=html --cov-report=xml:coverage.xml
+
+  coverage: '/TOTAL.*\s(\d+%)/'
+
   artifacts:
     when: always
     reports:
@@ -40,4 +45,6 @@ tests:
       coverage_report:
         coverage_format: cobertura
         path: coverage.xml
+    paths:
+      - htmlcov/
     expire_in: 1 week
