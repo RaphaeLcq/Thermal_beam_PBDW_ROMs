@@ -6,7 +6,7 @@ from pathlib import Path
 
 def main():
 
-    benchmark_dir = Path(__file__).resolve().parent 
+    benchmark_dir = Path(__file__).resolve().parent / "benchmarks"
 
     benchmarks = [
         "PGD_numericalBenchmark.py",
