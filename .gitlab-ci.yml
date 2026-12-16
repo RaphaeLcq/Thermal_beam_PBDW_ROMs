@@ -12,23 +12,24 @@ workflow:
 
 tests:
   stage: test
-  image: python:3.13.5-slim   # used by Docker runners, ignored by shell runners
   # tags: [my-runner-tag]   # uncomment if your runner only takes tagged jobs
   variables:
     MPLBACKEND: Agg
-    PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+    UV_CACHE_DIR: "$CI_PROJECT_DIR/.cache/uv"
   cache:
-    key: pip
+    key: uv
     paths:
-      - .cache/pip
+      - .cache/uv
   before_script:
-    - python3 -m venv .venv
+    # install uv inside the project folder (no sudo, no shell profile changes)
+    - curl -LsSf https://astral.sh/uv/install.sh | env UV_UNMANAGED_INSTALL="$CI_PROJECT_DIR/.uv" sh
+    - .uv/uv venv --clear --python 3.13.3 .venv
     - . .venv/bin/activate
     - |
       if [ -f requirements.txt ]; then
-        pip install -r requirements.txt pytest pytest-cov
+        .uv/uv pip install -r requirements.txt pytest pytest-cov
       else
-        pip install numpy scipy matplotlib pytest pytest-cov
+        .uv/uv pip install numpy scipy matplotlib pytest pytest-cov
       fi
   script:
     - python -m pytest tests/ --junitxml=report.xml --cov=. --cov-report=term --cov-report=xml
