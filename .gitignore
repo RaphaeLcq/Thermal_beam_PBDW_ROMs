@@ -7,3 +7,6 @@ __pycache__/
 htmlcov/
 .ipynb_checkpoints/
 .ipynb
+.DS_store
+.coveragerc 
+.vscode
