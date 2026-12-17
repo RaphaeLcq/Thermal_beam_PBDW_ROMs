@@ -44,27 +44,27 @@ def make_problem(n_modes, nx=6, n_steps=40, n_mu=9):
         X_list=X_list, T_list=T_list, Lbda_list=L_list,
         M=random_spd(nx), K=random_spd(nx),
         D=build_D(n_steps, dt), w_t=build_integration_weights(t),
-        Q=rng.standard_normal(nx), g_t=np.sin(2 * np.pi * t[1:]) + 0.3,
+        F=rng.standard_normal(nx), g_t=np.sin(2 * np.pi * t[1:]) + 0.3,
         parameter_grid=mu, dt=dt, n_steps=n_steps,
     )
 
 
 def call_build(p, **override):
     args = {k: p[k] for k in ("X", "T", "X_list", "T_list", "Lbda_list", "M", "K",
-                              "D", "w_t", "Q", "g_t", "parameter_grid")}
+                              "D", "w_t", "F", "g_t", "parameter_grid")}
     args.update(override)
     return build_Lbda(**args)
 
 
 def reference_Lbda(p):
     """ Independent implementation: explicit loops, np.diff instead of D, no compute_integral. """
-    X, T, M, K, Q, g, w, dt = p["X"], p["T"], p["M"], p["K"], p["Q"], p["g_t"], p["w_t"], p["dt"]
+    X, T, M, K, F, g, w, dt = p["X"], p["T"], p["M"], p["K"], p["F"], p["g_t"], p["w_t"], p["dt"]
     out = np.zeros(len(p["parameter_grid"]))
     for j, alpha in enumerate(p["parameter_grid"]):
         dT = np.diff(T) / dt
         left = (X @ M @ X) * np.sum(w[1:] * T[1:] * dT) \
              + alpha * (X @ K @ X) * np.sum(w[1:] * T[1:] ** 2)
-        rhs = (X @ Q) * np.sum(w[1:] * T[1:] * g)
+        rhs = (X @ F) * np.sum(w[1:] * T[1:] * g)
         for Xk, Tk, Lk in zip(p["X_list"], p["T_list"], p["Lbda_list"]):
             dTk = np.diff(Tk) / dt
             rhs -= Lk[j] * ((X @ M @ Xk) * np.sum(w[1:] * T[1:] * dTk)
@@ -113,7 +113,7 @@ def test_galerkin_orthogonality(n_modes):
     dU = (U[1:] - U[:-1]) / dt                                       # (n_steps, nx, n_mu)
     R = (np.einsum("xy,iyj->ixj", p["M"], dU)
          + np.einsum("xy,iyj,j->ixj", p["K"], U[1:], mu)
-         - np.einsum("x,i,j->ixj", p["Q"], p["g_t"], np.ones(len(mu))))
+         - np.einsum("x,i,j->ixj", p["F"], p["g_t"], np.ones(len(mu))))
 
     proj = np.einsum("x,ixj,i,i->j", p["X"], R, p["T"][1:], p["w_t"][1:])
     assert np.allclose(proj, 0.0, atol=1e-8)
@@ -142,12 +142,12 @@ def test_linear_in_source():
 
 def test_linear_in_Q():
     p = make_problem(0)
-    assert np.allclose(3.0 * call_build(p), call_build(p, Q=3.0 * p["Q"]))
+    assert np.allclose(3.0 * call_build(p), call_build(p, F=3.0 * p["F"]))
 
 
 def test_zero_source_no_modes_gives_zero():
     p = make_problem(0)
-    assert np.allclose(call_build(p, Q=np.zeros_like(p["Q"])), 0.0)
+    assert np.allclose(call_build(p, F=np.zeros_like(p["F"])), 0.0)
 
 
 @pytest.mark.parametrize("n_modes", [0, 2])
@@ -187,7 +187,7 @@ def test_inputs_not_mutated():
     snap = {k: (np.copy(v) if isinstance(v, np.ndarray) else v) for k, v in p.items()}
     L_list_copy = [np.copy(Lk) for Lk in p["Lbda_list"]]
     call_build(p)
-    for k in ("X", "T", "M", "K", "Q", "g_t", "w_t", "parameter_grid"):
+    for k in ("X", "T", "M", "K", "F", "g_t", "w_t", "parameter_grid"):
         assert np.array_equal(p[k], snap[k])
     for Lk, Lc in zip(p["Lbda_list"], L_list_copy):
         assert np.array_equal(Lk, Lc)

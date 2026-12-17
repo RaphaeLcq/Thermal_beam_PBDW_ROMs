@@ -62,7 +62,7 @@ def compute_RHS(T, Lbda, X_list, T_list, Lbda_list, M, K, D, w_t, mu, w_mu, F, g
     return RHS
 
 
-def solve_spatial(T, Lbda, X_list, T_list, Lbda_list, M, K, D, w_t, mu, w_mu, Q, g_t,
+def solve_spatial(T, Lbda, X_list, T_list, Lbda_list, M, K, D, w_t, mu, w_mu, F, g_t,
                   dirichlet_dofs=None):
     """  Solves (A M + B K) X = RHS. If dirichlet_dofs is given, X is set to 0 there
         (homogeneous Dirichlet) and the system is solved on the free dofs only. 
@@ -89,7 +89,7 @@ def solve_spatial(T, Lbda, X_list, T_list, Lbda_list, M, K, D, w_t, mu, w_mu, Q,
         X (np.ndarray(N+1, )): New spatial mdoe
     """
     A = compute_left_matrix(M, K, T, D, w_t, Lbda, mu, w_mu)
-    RHS = compute_RHS(T, Lbda, X_list, T_list, Lbda_list, M, K, D, w_t, mu, w_mu, Q, g_t)
+    RHS = compute_RHS(T, Lbda, X_list, T_list, Lbda_list, M, K, D, w_t, mu, w_mu, F, g_t)
 
     if dirichlet_dofs is None:
         return np.linalg.solve(A, RHS)

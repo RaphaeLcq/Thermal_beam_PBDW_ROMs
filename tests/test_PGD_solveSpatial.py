@@ -46,13 +46,13 @@ def make_problem(n_modes, nx=7, n_steps=40, n_mu=9):
         M=random_spd(nx), K=random_spd(nx),
         D=build_D(n_steps, dt), w_t=build_integration_weights(t),
         mu=mu, w_mu=build_integration_weights(mu),
-        Q=rng.standard_normal(nx), g_t=np.sin(2 * np.pi * t[1:]) + 0.3,
+        F=rng.standard_normal(nx), g_t=np.sin(2 * np.pi * t[1:]) + 0.3,
         dt=dt, n_steps=n_steps, nx=nx,
     )
 
 
 KEYS = ("T", "Lbda", "X_list", "T_list", "Lbda_list", "M", "K", "D", "w_t",
-        "mu", "w_mu", "Q", "g_t")
+        "mu", "w_mu", "F", "g_t")
 
 
 def call_solve(p, **override):
@@ -67,7 +67,7 @@ def reference_X(p):
     dT = np.diff(T) / dt
     A = np.sum(w[1:] * T[1:] * dT) * np.sum(wm * L ** 2)
     B = np.sum(w[1:] * T[1:] ** 2) * np.sum(wm * mu * L ** 2)
-    rhs = p["Q"] * np.sum(w[1:] * T[1:] * p["g_t"]) * np.sum(wm * L)
+    rhs = p["F"] * np.sum(w[1:] * T[1:] * p["g_t"]) * np.sum(wm * L)
     for Xk, Tk, Lk in zip(p["X_list"], p["T_list"], p["Lbda_list"]):
         dTk = np.diff(Tk) / dt
         cM = np.sum(w[1:] * T[1:] * dTk) * np.sum(wm * L * Lk)
@@ -87,7 +87,7 @@ def galerkin_projection(p, X):
     dU = (U[1:] - U[:-1]) / dt                                       # (n_steps, nx, n_mu)
     R = (np.einsum("xy,iyj->ixj", p["M"], dU)
          + np.einsum("xy,iyj,j->ixj", p["K"], U[1:], mu)
-         - np.einsum("x,i,j->ixj", p["Q"], p["g_t"], np.ones(len(mu))))
+         - np.einsum("x,i,j->ixj", p["F"], p["g_t"], np.ones(len(mu))))
 
     return np.einsum("ixj,i,i,j,j->x", R, p["T"][1:], p["w_t"][1:], p["Lbda"], p["w_mu"])
 
@@ -135,7 +135,7 @@ def test_solution_satisfies_linear_system(n_modes):
     A = compute_left_matrix(p["M"], p["K"], p["T"], p["D"], p["w_t"], p["Lbda"],
                             p["mu"], p["w_mu"])
     rhs = compute_RHS(p["T"], p["Lbda"], p["X_list"], p["T_list"], p["Lbda_list"],
-                      p["M"], p["K"], p["D"], p["w_t"], p["mu"], p["w_mu"], p["Q"], p["g_t"])
+                      p["M"], p["K"], p["D"], p["w_t"], p["mu"], p["w_mu"], p["F"], p["g_t"])
     assert np.allclose(A @ X, rhs)
 
 
@@ -173,7 +173,7 @@ def test_dirichlet_matches_reduced_system():
     A = compute_left_matrix(p["M"], p["K"], p["T"], p["D"], p["w_t"], p["Lbda"],
                             p["mu"], p["w_mu"])
     rhs = compute_RHS(p["T"], p["Lbda"], p["X_list"], p["T_list"], p["Lbda_list"],
-                      p["M"], p["K"], p["D"], p["w_t"], p["mu"], p["w_mu"], p["Q"], p["g_t"])
+                      p["M"], p["K"], p["D"], p["w_t"], p["mu"], p["w_mu"], p["F"], p["g_t"])
     X_expected = np.zeros(p["nx"])
     X_expected[free] = np.linalg.solve(A[np.ix_(free, free)], rhs[free])
     assert np.allclose(call_solve(p, dirichlet_dofs=dofs), X_expected)
@@ -189,12 +189,12 @@ def test_linear_in_source():
     p = make_problem(0)
     X1 = call_solve(p)
     assert np.allclose(2.5 * X1, call_solve(p, g_t=2.5 * p["g_t"]))
-    assert np.allclose(3.0 * X1, call_solve(p, Q=3.0 * p["Q"]))
+    assert np.allclose(3.0 * X1, call_solve(p, F=3.0 * p["F"]))
 
 
 def test_zero_source_no_modes_gives_zero():
     p = make_problem(0)
-    assert np.allclose(call_solve(p, Q=np.zeros_like(p["Q"])), 0.0)
+    assert np.allclose(call_solve(p, F=np.zeros_like(p["F"])), 0.0)
 
 
 @pytest.mark.parametrize("n_modes", [0, 2])
@@ -224,7 +224,7 @@ def test_no_K_gives_M_solve():
     X = call_solve(p, K=K0)
     dT = np.diff(p["T"]) / p["dt"]
     A = np.sum(p["w_t"][1:] * p["T"][1:] * dT) * np.sum(p["w_mu"] * p["Lbda"] ** 2)
-    rhs = p["Q"] * np.sum(p["w_t"][1:] * p["T"][1:] * p["g_t"]) * np.sum(p["w_mu"] * p["Lbda"])
+    rhs = p["F"] * np.sum(p["w_t"][1:] * p["T"][1:] * p["g_t"]) * np.sum(p["w_mu"] * p["Lbda"])
     assert np.allclose(A * (p["M"] @ X), rhs)
 
 
@@ -248,7 +248,7 @@ def test_previous_mode_contribution_is_additive():
         of the contributions of each one taken alone. """
     p = make_problem(2)
     kw = dict(M=p["M"], K=p["K"], D=p["D"], w_t=p["w_t"], mu=p["mu"], w_mu=p["w_mu"],
-              Q=p["Q"], g_t=p["g_t"])
+              F=p["F"], g_t=p["g_t"])
     r0 = compute_RHS(p["T"], p["Lbda"], [], [], [], **kw)
     r_all = compute_RHS(p["T"], p["Lbda"], p["X_list"], p["T_list"], p["Lbda_list"], **kw)
     r_sum = r0.copy()
@@ -259,7 +259,7 @@ def test_previous_mode_contribution_is_additive():
 
 def test_inputs_not_mutated():
     p = make_problem(2)
-    snap = {k: np.copy(p[k]) for k in ("T", "Lbda", "M", "K", "Q", "g_t", "w_t", "mu", "w_mu")}
+    snap = {k: np.copy(p[k]) for k in ("T", "Lbda", "M", "K", "F", "g_t", "w_t", "mu", "w_mu")}
     X_copy = [np.copy(Xk) for Xk in p["X_list"]]
     call_solve(p)
     for k, v in snap.items():

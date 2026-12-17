@@ -50,16 +50,16 @@ def scalar_problem(n_steps):
     M = np.array([[2.0]])
     K = np.array([[3.0]])
     X = np.array([1.5])
-    Q = np.array([0.7])
+    F = np.array([0.7])
     Lbda = 1.0 + mu**2
     D = build_D(n_steps, dt)
     g_t = np.ones(n_steps)
 
     a, b = compute_left_coefficients(X, M, K, Lbda, mu, w_mu)
     from utils.numerical_integration import compute_integral
-    c = (X @ Q) * compute_integral(Lbda, w_mu)
+    c = (X @ F) * compute_integral(Lbda, w_mu)
 
-    T = implicit_euler(X, Lbda, [], [], [], M, K, D, mu, w_mu, Q, g_t)
+    T = implicit_euler(X, Lbda, [], [], [], M, K, D, mu, w_mu, F, g_t)
     T_exact = c / b * (1 - np.exp(-b * t / a))
     return T, T_exact
 
@@ -89,7 +89,7 @@ def test_galerkin_orthogonality(n_modes):
     mu = np.linspace(0.5, 2.0, n_mu)
     w_mu = build_integration_weights(mu)
     M, K = random_spd(nx), random_spd(nx)
-    Q = rng.standard_normal(nx)
+    F = rng.standard_normal(nx)
     g_t = np.sin(2 * np.pi * t[1:]) + 0.3
     D = build_D(n_steps, dt)
 
@@ -97,7 +97,7 @@ def test_galerkin_orthogonality(n_modes):
     X = rng.standard_normal(nx)
     Lbda = rng.standard_normal(n_mu)
 
-    T = implicit_euler(X, Lbda, X_list, T_list, L_list, M, K, D, mu, w_mu, Q, g_t)
+    T = implicit_euler(X, Lbda, X_list, T_list, L_list, M, K, D, mu, w_mu, F, g_t)
     assert T.shape == (n_steps + 1,)
     assert T[0] == 0.0
 
@@ -109,7 +109,7 @@ def test_galerkin_orthogonality(n_modes):
     dU = (U[1:] - U[:-1]) / dt                                  # (n_steps, nx, n_mu)
     R = (np.einsum("xy,iyj->ixj", M, dU)
          + np.einsum("xy,iyj,j->ixj", K, U[1:], mu)
-         - np.einsum("x,i,j->ixj", Q, g_t, np.ones(n_mu)))
+         - np.einsum("x,i,j->ixj", F, g_t, np.ones(n_mu)))
 
     # projection on X * Lbda, integrated over mu, at every time step
     proj = np.einsum("x,ixj,j,j->i", X, R, Lbda, w_mu)
@@ -123,13 +123,13 @@ def test_linear_in_source():
     mu = np.linspace(1, 2, n_mu)
     w_mu = build_integration_weights(mu)
     M, K = random_spd(nx), random_spd(nx)
-    Q = rng.standard_normal(nx)
+    F = rng.standard_normal(nx)
     X, Lbda = rng.standard_normal(nx), rng.standard_normal(n_mu)
     D = build_D(n_steps, dt)
     g = rng.standard_normal(n_steps)
 
-    T1 = implicit_euler(X, Lbda, [], [], [], M, K, D, mu, w_mu, Q, g)
-    T2 = implicit_euler(X, Lbda, [], [], [], M, K, D, mu, w_mu, Q, 2.5 * g)
+    T1 = implicit_euler(X, Lbda, [], [], [], M, K, D, mu, w_mu, F, g)
+    T2 = implicit_euler(X, Lbda, [], [], [], M, K, D, mu, w_mu, F, 2.5 * g)
     assert np.allclose(2.5 * T1, T2)
 
 
