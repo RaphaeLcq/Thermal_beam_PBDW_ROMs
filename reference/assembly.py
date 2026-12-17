@@ -1,9 +1,26 @@
 import numpy as np
 
 def loc_stiff(h):
+    """ Return the local stiffness of an element
+
+    Args:
+        h (float): Diameter of the element
+
+    Returns:
+        loc_stiff (np.ndarray(2,2)) : Local stiffness matrix of an element of diameter h
+    """
     return 1/h * np.array([[1,-1],[-1,1]])
 
 def loc_mass(h):
+    """ Return the local mass of an element
+
+    Args:
+        h (float): Diameter of the element
+
+    Returns:
+        loc_stiff (np.ndarray(2,2)) : Local mass matrix of an element of diameter h
+    """
+
     return h/6 * np.array([[2,1],[1,2]])
 
 

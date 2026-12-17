@@ -6,6 +6,13 @@ from scipy.sparse.linalg import splu
 class ImplicitPBDW:
 
     def __init__(self, innerProduct, Z_N, sensors):
+        """ Parameterized Background Data Weak class with POD background
+
+        Args:
+            innerProduct (np.ndarray(ndofs + 1, ndofs + 1)): Hilbert inner product matrix
+            Z_N (np.ndarray(N, ndofs)): Reduced basis
+            sensors (np.ndarray(n_sensors, ndofs)): Normalized sensors matrix. 
+        """
         
         self.innerProduct = np.asarray(innerProduct, dtype=float)       # inner product of U
         self.factor = scipy.linalg.cho_factor(self.innerProduct)      # Cholesky factorization of the inner product
@@ -15,6 +22,19 @@ class ImplicitPBDW:
         self.G = self.Z @ (self.innerProduct@ self.Z.T)              # Gram matrix
 
     def __stability_greedy(self, M_max, tol):
+        """ Perform the stability greedy algorithm until the 
+        stability constant is greater than tol
+
+        Args:
+            M_max (int): Max number of sensors
+            tol (float): Tolerance of stability constant value. 
+                        Break when the stability constant is greater.
+
+        Returns:
+            chosen (List(m)): List of selected sensors index
+            Q (np.ndarray(m, ndofs)) Selected sensors Riesz representers
+            history (List(m)) : History of computed stability constants
+        """
         
         chosen, history = [], [] # List of chosen sensors, history of inf_sup constants through the algorithm
         Q = np.empty((self.innerProduct.shape[0], 0)) # List of sensor Riesz representers
@@ -38,6 +58,17 @@ class ImplicitPBDW:
 
         Q holds the representers of `chosen` (at least one), column-wise.
         history[k] is the max-min distance reached by the k-th added sensor.
+
+
+        Args:
+            Q (np.ndarray(m, ndofs)) Selected sensors Riesz representers
+            chosen (List(m)): List of selected sensors index
+            M_max (int): Max number of sensors
+
+        Returns:
+            chosen (List(M_sensors)): List of selected sensors index
+            Q (np.ndarray(M_sensors, ndofs)) Selected sensors Riesz representers
+            history (List(M_sensors)) : History of computed sup distances in the dual space
         """
         chosen, history = list(chosen), []
         L = self.sensors                                  # (n_sensors, n_dofs)
@@ -67,6 +98,21 @@ class ImplicitPBDW:
         return chosen, Q, history
 
     def build(self, M_max, tol_stab):
+        """ Build the PGD update space.
+
+        Args:
+            M_max (int): Max number of sensors
+            tol_stab (float): Stability constant tolerance
+
+        Raises:
+            RuntimeError: The stability constant is 0
+
+        Returns:
+            chosen (List(M_sensors)): List of selected sensors index
+            Q (np.ndarray(M_sensors, ndofs)) Selected sensors Riesz representers
+            betas (List(m)) : History of computed stability constants
+            errors (List(M_sensors)) : History of computed sup distances in the dual space
+        """
         chosen, Q, betas = self.__stability_greedy(M_max, tol_stab)
         if len(chosen) < len(self.Z) or betas[-1] < 1e-10:
             raise RuntimeError("Stability stage failed: increase M_max")
@@ -75,6 +121,18 @@ class ImplicitPBDW:
         return chosen, Q, betas, errors
 
     def _argmax(self, func, chosen):
+        """ Compute the sensor with the maximum absolute value when observing func
+
+        Args:
+            func (np.ndarray(ndofs + 1,)): Spatial function
+            chosen (List(M_sensors)): List of selected sensors indices
+
+        Raises:
+            RuntimeError: No sensor detects the function 
+
+        Returns:
+            i (int): Argmax |\ell(func)| where \ell is a not yet selected sensor
+        """
         values = np.abs(self.sensors @ func) ## Compute at once all the evaluation of the func at the sensors
         values[chosen] = -np.inf ## chosen sensors are set to -inf so they can't be selected 
         i = int(np.argmax(values))
@@ -83,6 +141,16 @@ class ImplicitPBDW:
         return i
 
     def _solve_infsup(self, Q, chosen):
+        """Compute the infsup stability constant for a given update space
+
+        Args:
+            Q (np.ndarray(m, ndofs)) Selected sensors Riesz representers
+            chosen (List(m)): List of selected sensors index
+
+        Returns:
+            beta (float): Stability constant
+            w - v (np.ndarray(ndofs + 1,)): Projection of the eigenvector in Z_N solving the infsup onto the update space U_m
+        """
         A = Q.T @ (self.innerProduct@ Q)                # (q_i, q_j)_U
         B = self.sensors[chosen] @ self.Z.T   # (q_i, z_n)_U
         S = B.T @ scipy.linalg.solve(A, B, assume_a="pos") # A^-1 B projection onto U_M, norm(w)^2 = B^T  A^-T A A^-1 B = B^T A^-1 B since A symmetric
@@ -98,7 +166,18 @@ class ImplicitPBDW:
         return beta, w - v
 
     def reconstruct(self, y, Q, chosen):
-        """y[m] = measurement of sensor chosen[m]."""
+        """ Data assimilation of an observed value y 
+            y[m] = measurement of sensor chosen[m].
+
+        Args:
+            y (np.ndarray(M_sensors, )): Observed field through the selected sensors
+            Q (np.ndarray(m, ndofs)) Selected sensors Riesz representers
+            chosen (List(m)): List of selected sensors index
+
+        Returns:
+            z_N (np.ndarray(ndofs + 1,)): Background reconstruction
+            eta (np.ndarray(ndofs + 1, )): Bias projected onto R^(ndofs + 1)
+        """
         A = Q.T @ (self.innerProduct @ Q)
         B = self.sensors[chosen] @ self.Z.T
         m, N = B.shape
@@ -117,6 +196,16 @@ class ImplicitPBDW:
 class ExplicitPBDW():
 
     def __init__(self, PGD, M_sensors, sensors, innerProduct = None):
+        """ 
+        Parameterized Background Data Weak with PGD background.
+        Explicit refers to the explicit relation between parameters and coefficients.
+
+        Args:
+            PGD (PGD class object): Background space
+            M_sensors (int): Number of sensors
+            sensors (np.ndarray(n_sensors, ndofs)): Normalized sensors matrix. 
+            innerProduct (np.ndarray(ndofs + 1, ndofs + 1)): Hilbert inner product matrix
+         """
 
         # Inner product matrix defining the Hilbert space norm
         if innerProduct is None:
@@ -144,6 +233,24 @@ class ExplicitPBDW():
         self.Q = scipy.linalg.cho_solve((self.factor, True), self.sensors.T)  # (ndofs, n_sensors)
 
     def build(self, M_max, tol_stab):
+        """ Build the PBDW update space.
+
+        Args:
+            M_max (int): Maximum number of sensors
+            tol_stab (float): Tolerance of stability constant value. 
+                        Break when the stability constant is greater.
+
+        Raises:
+            RuntimeError: _description_
+
+        Raises:
+            RuntimeError: The stability constant is 0
+
+        Returns:
+            chosen (List(M_sensors)): List of selected sensors index
+            betas (List(m)) : History of computed stability constants
+            errors (List(M_sensors)) : History of computed sup distances in the dual space
+        """
         chosen, betas = self.__stability_greedy(M_max, tol_stab)
         if len(chosen) < len(self.Z) or betas[-1] < 1e-10:
             raise RuntimeError("Stability stage failed: increase M_max")
@@ -153,6 +260,18 @@ class ExplicitPBDW():
 
 
     def __stability_greedy(self, M_max, tol):
+        """ Perform the stability greedy algorithm until the 
+        stability constant is greater than tol
+
+        Args:
+            M_max (int): Max number of sensors
+            tol (float): Tolerance of stability constant value. 
+                        Break when the stability constant is greater.
+
+        Returns:
+            chosen (List(m)): List of selected sensors index
+            history (List(m)) : History of computed stability constants
+        """
 
         # Selected sensor indices and inf-sup stability history
         chosen, history = [], []
@@ -178,6 +297,16 @@ class ExplicitPBDW():
 
 
     def __approximation_greedy(self, chosen, M_max):
+        """
+        
+        Args:
+            chosen (List(m)): List of selected sensors index
+            M_max (int): Max number of sensors
+
+        Returns:
+            chosen (List(M_sensors)): List of selected sensors index
+            history (List(M_sensors)) : History of computed sup distances in the dual space
+        """
 
         if not chosen:
             raise ValueError("`chosen` must contain at least one initial sensor index.")
@@ -225,6 +354,18 @@ class ExplicitPBDW():
 
 
     def _argmax(self, func, chosen):
+        """ Compute the sensor with the maximum absolute value when observing func
+
+        Args:
+            func (np.ndarray(ndofs + 1,)): Spatial function
+            chosen (List(M_sensors)): List of selected sensors indices
+
+        Raises:
+            RuntimeError: No sensor detects the function 
+
+        Returns:
+            i (int): Argmax |\ell(func)| where \ell is a not yet selected sensor
+        """
 
         # Evaluate the target function at all sensor locations
         values = np.abs(self.sensors @ func)  # (n_sensors,)
@@ -243,6 +384,15 @@ class ExplicitPBDW():
 
 
     def _solve_infsup(self, chosen):
+        """Compute the infsup stability constant for a given update space
+
+        Args:
+            chosen (List(m)): List of selected sensors index
+
+        Returns:
+            beta (float): Stability constant
+            w - v (np.ndarray(ndofs + 1,)): Projection of the eigenvector in Z_N solving the infsup onto the update space U_m
+        """
 
         # Gram matrix of the selected Riesz representers
         A = self.Q[:, chosen].T @ (self.innerProduct@ self.Q[:, chosen])  # (m, m)
@@ -275,10 +425,40 @@ class ExplicitPBDW():
         return beta, w - v
 
     def observe(self, u_space):
+        """ Observe a spatial function through selected sensors
+
+        Args: 
+            u_space (np.ndarray(ndofs + 1, )): Spatial function
+
+        Returns:
+            y (np.ndarray(M_sensors)): Observed spatial function through the vectors
+        """
 
         return self.sensors[self.chosen] @ u_space
 
-    def reconstruct(self, time_index, y, xi=0):
+    def reconstruct(self, time_index, y, xi=0.):
+        """ Data assimilation of an observed value y.
+        Allows Adaptative PBDW.
+
+        Args:
+            time_index (int): Time at which y is observed 
+            y (np.ndarray(M_sensors, )): Observed field through the selected sensors
+            xi (float, optional): Regularization hyperparameter. Defaults to 0.
+
+        Raises:
+            RuntimeError: No sensor selection has been completed before.
+            ValueError: Xi must be nonnegative
+            ValueError: The observation vector contains nonfinite elements
+            IndexError: The time index is not in the range of the problem
+            ValueError: There are more observations than sensors
+            RuntimeError: The observation residual contains nonfinite values, parameter identification cannot proceed.
+            RuntimeError: The cost function contains nonfinite values, the parameter identification cannot proceed.
+
+        Returns:
+            u_background (np.ndarray(ndofs + 1, )): Background spatial vector
+            eta (np.ndarray(ndofs + 1, )): Bias projected onto R^(ndofs + 1)
+            j (int): index of the identified parameter 
+            """
 
         if not self.chosen:
             raise RuntimeError("Build the sensor selection before reconstruction.")

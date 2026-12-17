@@ -9,8 +9,6 @@ def heat_map(x, t, u, title = "Space-time heatmap of u", cmap = "turbo"):
         x (np.ndarray(N+1,float)) : Spatial mesh
         t (np.ndarray(n_steps +1, float)): Time discretization
         u (np.ndarray(n_steps+1, N+1), float): u[i](np.ndarray(N+1,float) is the spatial function u at time t = dt * i
-
-    Returns:
     """
     fig, ax = plt.subplots(figsize=(8, 5))
     # u has shape (time, space): time on the vertical axis, space on the horizontal axis
@@ -32,8 +30,6 @@ def probe_time(x_i, t, u):
         x_i (int): Number of the spatial DOF we are looking at 
         t (np.ndarray(n_steps +1, float)): Time discretization
         u (np.ndarray(n_steps+1, N+1), float): u[i](np.ndarray(N+1,float) is the spatial function u at time t = dt * i
-
-    Returns:
     """
     fig, ax = plt.subplots(figsize=(8, 4))
     ax.plot(t, u[:, x_i])

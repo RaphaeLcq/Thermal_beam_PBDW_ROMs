@@ -52,16 +52,22 @@ class POD:
         
 
     def truncate_basis(self, N, M = None, K = None, F = None):
+        
+        
         """ Truncate the POD basis to a given number of modes N. It is expected 1 <= N <= N_POD.
-        The reduced matrices are invalidated: set_reduced_matrices must be called again.
+        If the matrices are not passed, the reduced matrices are invalidated: set_reduced_matrices must be called again.
 
         Args:
             N (int): New number of modes
+            M (np.ndarray(N + 1, N + 1), optionnal): Mass matrix. Default set to None.
+            K (np.ndarray(N + 1, N + 1), optionnal): Stiffness matrix. Default set to None.
+            F (np.ndarray(N + 1, 1), optionnal): Source vector. Default set to None.
 
         Raises:
             Exception: The POD is not built yet.
             Exception: N is not between 1 and N_POD.
         """
+
 
         if not self.built:
             raise Exception ("The POD has not been built, truncation aborted.")
