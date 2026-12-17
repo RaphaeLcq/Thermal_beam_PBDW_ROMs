@@ -20,8 +20,8 @@ from utils import *
 x, h, elements = mesh.build_mesh(L, N)
 n_x = len(x)
 
-alpha_min = 1e-3
-alpha_max = 1
+alpha_min = 0.8e-1
+alpha_max = 1.2e-1
 alphas = parameter_grid.generate_paramer_grid(alpha_min, alpha_max, 100)
 
 beamPGD = PGD(x, h, elements, t, alphas)
